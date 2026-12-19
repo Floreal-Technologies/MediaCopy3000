@@ -2,14 +2,13 @@
 {-# LANGUAGE QuasiQuotes #-}
 
 -- | Drive whole user flows through 'MediaCopy.Runtime': the same loop, effect wiring, planner and
--- engine as the window, over an in-memory disk and fake plug-ins.
+-- engine as the window, over an in-memory disk.
 --
 -- The driver is the loop thread. It takes one message at a time from its queue and calls
 -- 'dispatch'. A worker that posts waits until the driver lets it go on, so the engine moves in
 -- lockstep with the loop, and a 'During' act runs at an exact event of a job.
 module MediaCopy.Test.Harness
   ( Rig (..)
-  , FakeInstall (..)
   , Act (..)
   , Settled (..)
   , rig
@@ -23,17 +22,10 @@ import Ascmhl.OsPath qualified as OsPath
 import Control.Concurrent (ThreadId, myThreadId)
 import Control.Concurrent.STM
 import Control.Exception (onException)
-import Data.Aeson (Result (..), Value, encode, fromJSON, object, (.=))
-import Data.Aeson.Key qualified as Key
-import Data.ByteString.Lazy qualified as LBS
 import Data.List (partition)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import MediaCopy.Plugin.Id qualified as Id
-import MediaCopy.Plugin.Manifest qualified as Manifest
-import MediaCopy.Plugin.Manifest qualified as Plugin (Manifest)
-import System.OsPath (normalise, unsafeEncodeUtf, (</>))
 import splice System.OsPath (osp)
 import System.OsString (isPrefixOf)
 import System.Timeout (timeout)
@@ -49,7 +41,6 @@ import MediaCopy.Domain.JobState qualified as JobState
 import MediaCopy.Interface.Theme (Accent (Blue), PaletteMode (LightPalette))
 import MediaCopy.Model (JobEntry (..), Message (..), Model (..), Notification (..), UiMessage, initialModel)
 import MediaCopy.Runtime (Runtime, Shell (..), currentModel, dispatch, inFlight, newRuntime, stopWorkers)
-import MediaCopy.Test.FakeWorld (FakePlugin)
 import MediaCopy.Test.FakeWorld qualified as FakeWorld
 import MediaCopy.Test.InMemoryFS (MemFS)
 import MediaCopy.Test.InMemoryFS qualified as InMemoryFS
@@ -60,13 +51,6 @@ data Rig = Rig
   , picks :: List OsPath
   -- ^ The answers to the file dialogs, first in first out. When none is left, the dialog is
   -- dismissed.
-  , plugins :: List FakeInstall
-  }
-
-data FakeInstall = FakeInstall
-  { manifest :: Value
-  , grant :: Value
-  , behaviour :: FakePlugin
   }
 
 -- | One step of a flow.
@@ -103,9 +87,9 @@ data Settled = Settled
   -- ^ The invariants that a model broke.
   }
 
--- | An in-memory disk, no pick, no plug-in.
+-- | An in-memory disk, no pick.
 rig :: MemFS -> Rig
-rig disk = Rig {disk, picks = [], plugins = []}
+rig disk = Rig {disk, picks = []}
 
 -- | A message from the queue, and the gate of the worker that waits on it.
 data Hand = Hand
@@ -144,10 +128,8 @@ data Harness = Harness
 -- | Run the acts from the start model, then wait until the loop is quiet.
 drive :: Rig -> List Act -> IO Settled
 drive setup acts = do
-  placed <- traverse place setup.plugins
-  harness <- newHarness Rig {disk = setup.disk & installed placed, picks = setup.picks, plugins = setup.plugins}
-  let world = FakeWorld.World {disk = harness.diskRef, plugins = Map.fromList (fmap (\plugin -> (plugin.executable, plugin.install.behaviour)) placed)}
-  runtime <- newRuntime (testShell harness) (FakeWorld.fakeRunner world) startModel
+  harness <- newHarness setup
+  runtime <- newRuntime (testShell harness) (FakeWorld.fakeRunner harness.diskRef) startModel
   settled <-
     ( timeout 60_000_000 (play harness runtime acts) >>= \case
         Nothing -> ioError (userError "the loop did not get quiet within 60 s")
@@ -191,37 +173,6 @@ testShell harness =
     , showFolder = \folder -> modifyIORef' harness.chromeRef (("ShowFolder " <> folder) :)
     , notify = \notif -> modifyIORef' harness.notificationsRef (notif :)
     }
-
-data Placed = Placed
-  { pluginId :: Text
-  , folder :: OsPath
-  , executable :: OsPath
-  , install :: FakeInstall
-  }
-
-place :: FakeInstall -> IO Placed
-place install = case fromJSON install.manifest of
-  Error problem -> ioError (userError ("a fake plug-in manifest: " <> problem))
-  Success (manifest :: Plugin.Manifest) -> do
-    let Id.Id pluginId = manifest.id
-        folder = pluginsRoot </> unsafeEncodeUtf (T.unpack pluginId)
-    relative <- maybe (ioError (userError ("a fake plug-in with no executable for " <> T.unpack Manifest.platformKey))) pure (Map.lookup Manifest.platformKey manifest.executable)
-    pure Placed {pluginId, folder, executable = normalise (folder </> unsafeEncodeUtf relative), install}
-
-installed :: List Placed -> MemFS -> MemFS
-installed placed disk = case placed of
-  [] -> disk
-  _ -> foldr written disk placed & InMemoryFS.withFile [osp|/xdg/config/mediacopy3000/plugins.json|] (json (object ["plugins" .= object (fmap granted placed)]))
-  where
-    written plugin before =
-      before
-        & InMemoryFS.withFile (plugin.folder </> [osp|plugin.json|]) (json plugin.install.manifest)
-        & InMemoryFS.withFile plugin.executable ""
-    granted plugin = Key.fromText plugin.pluginId .= plugin.install.grant
-    json value = LBS.toStrict (encode value)
-
-pluginsRoot :: OsPath
-pluginsRoot = [osp|/xdg/data/mediacopy3000/plugins|]
 
 -- | On the loop thread, only queue the message. On a worker thread, queue it and wait until the
 -- driver opens the gate. A cancel that reaches the worker while it waits closes its count.
