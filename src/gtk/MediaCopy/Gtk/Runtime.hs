@@ -40,17 +40,19 @@ start startup = withEnvironment $ \environment -> do
     new
       Adw.Application
       [ #applicationId := "tech.floreal.MediaCopy3000"
-      , On #activate (activate loopRef environment startup ?self)
+      , On #activate $ do
+          mLoop <- readIORef loopRef
+          maybe (buildAndPresent loopRef environment startup ?self) (\loop -> Gtk.windowPresent loop.widgets.window) mLoop
       ]
   onStopSignal (runIn environment (postMain (liftIO (Gio.applicationQuit app))))
-  status <- Gio.applicationRun app Nothing `finally` (readIORef loopRef >>= mapM_ (\loop -> stopWorkers loop.runtime) >> writeIORef loopRef Nothing)
+  status <-
+    Gio.applicationRun app Nothing
+      `finally` ( do
+                    mLoop <- readIORef loopRef
+                    forM_ mLoop (\loop -> stopWorkers loop.runtime)
+                    writeIORef loopRef Nothing
+                )
   when (status /= 0) (exitWith (ExitFailure (fromIntegral status)))
-
-activate :: IORef (Maybe Loop) -> Environment -> Maybe Startup -> Adw.Application -> IO ()
-activate loopRef environment startup app =
-  readIORef loopRef >>= \case
-    Just loop -> Gtk.windowPresent loop.widgets.window
-    Nothing -> buildAndPresent loopRef environment startup app
 
 buildView :: Environment -> Adw.Application -> (UiMessage -> IO ()) -> (UiMessage -> IO ()) -> IO (ThemeAdapter, Widgets)
 buildView environment app dispatchUi postUi = do
@@ -68,7 +70,9 @@ buildAndPresent
   -> IO ()
 buildAndPresent loopRef environment startup app = do
   startedAt <- runIn environment currentTime
-  let dispatchNow msg = readIORef loopRef >>= mapM_ (\loop -> dispatch loop.runtime msg)
+  let dispatchNow msg = do
+        mLoop <- readIORef loopRef
+        forM_ mLoop (\loop -> dispatch loop.runtime msg)
       post msg = postIdle GLib.PRIORITY_DEFAULT_IDLE (dispatchNow msg)
   (themeAdapter, widgets) <- buildView environment app (dispatchNow . Ui) (post . Ui)
   desktop <- readDesktopBase themeAdapter
@@ -79,21 +83,9 @@ buildAndPresent loopRef environment startup app = do
   loadWording environment model.wording.language (post . WordingReloaded) (post . ShowToast)
   onDesktopBase themeAdapter (post . DesktopBase)
   onDesktopAccent themeAdapter (post . DesktopAccent)
-  installCloseRequest widgets.window dispatchNow
-  installTicker environment startup widgets.window dispatchNow
+  void (onSelf widgets.window #closeRequest (dispatchNow (Ui RequestClose) $> True))
+  when (isNothing startup) (everyOnBehalf widgets.window 1_000 (\_ -> runIn environment currentTime >>= dispatchNow . Tick))
   widgets.render model
   Gtk.windowPresent widgets.window
   when (isNothing startup) (dispatchNow (Ui ReloadPlugins))
   forM_ startup (seeded environment widgets.window (\command -> command & RunCommand & Ui & dispatchNow) (replaceModel runtime))
-
-installCloseRequest :: Adw.ApplicationWindow -> (Message -> IO ()) -> IO ()
-installCloseRequest window dispatchNow =
-  void $ onSelf window #closeRequest $ do
-    dispatchNow (Ui RequestClose)
-    pure True
-
-installTicker :: Environment -> Maybe Startup -> Adw.ApplicationWindow -> (Message -> IO ()) -> IO ()
-installTicker environment startup window dispatchNow =
-  when (isNothing startup) $
-    everyOnBehalf window 1_000 $ \_ ->
-      runIn environment currentTime >>= dispatchNow . Tick
