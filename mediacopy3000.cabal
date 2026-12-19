@@ -22,8 +22,6 @@ extra-source-files:
   assets/tech.floreal.MediaCopy3000.gresource.xml
   assets/tech.floreal.MediaCopy3000.svg
   locales/*.ftl
-  tests/fixtures/**/*.mhl
-  tests/fixtures/**/*.xml
   tests/fixtures/**/*.xsd
 
 tested-with: ghc ==9.14.1
