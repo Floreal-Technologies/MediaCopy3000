@@ -14,7 +14,6 @@ import Data.Aeson.Types (parseJSON, parseMaybe)
 import Data.ByteString.Lazy qualified as LBS
 import Data.Either (fromRight)
 import Data.Map.Strict qualified as Map
-import Data.Map.Strict (Map)
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Text.Encoding (decodeUtf8Lenient)

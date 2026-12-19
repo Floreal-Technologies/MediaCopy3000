@@ -7,7 +7,6 @@ module MediaCopy.Gtk.Widgets.PlanSheet
 import Control.Monad (zipWithM_)
 import Data.GI.Base
 import Data.Map.Strict qualified as Map
-import Data.Map.Strict (Map)
 import Data.Vector qualified as V
 import Floreal.Commons.Gtk.Bind (bind, checkRadio, closing, dialog, pair, switchRow)
 import Floreal.Commons.Gtk.Common (Cell, newCell, paddedBox, renderCell)
