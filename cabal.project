@@ -16,7 +16,7 @@ write-ghc-environment-files: always
 
 build-info: True
 
-index-state: hackage.haskell.org 2026-10-22T09:13:00Z
+index-state: hackage.haskell.org 2026-12-27T18:29:34Z
 
 constraints: aeson-pretty +lib-only
 
