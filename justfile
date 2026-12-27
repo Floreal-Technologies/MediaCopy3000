@@ -69,10 +69,6 @@ deps-xref:
 xref:
     xreferee -I manual/en/cross-references.md
 
-# Install the dead code finder for `just weeder`
-deps-weeder:
-    ./scripts/install-weeder.sh
-
 # Find dead code (Weeder)
 weeder:
     cabal build all --builddir=dist-newstyle/weeder
