@@ -46,20 +46,12 @@ deps-conformance:
 conformance:
     cabal test conformance-test --test-show-details=direct
 
-# Write plugin-protocol/schema/protocol-1.schema.json again from the Haskell types
-schema:
-    cabal build plugin-protocol-test
-    cabal test plugin-protocol-test --test-options='-p Schema' || true
-    cp plugin-protocol/schema/actual-protocol-1.schema.json plugin-protocol/schema/protocol-1.schema.json
-
 # Run the doctests in the pure libraries' haddocks
 doctest:
     @cabal repl --with-repl=doctest ascmhl
-    @cabal repl --with-repl=doctest plugin-protocol
     @cabal repl --with-repl=doctest mediacopy3000:domain
     @cabal repl --with-repl=doctest mediacopy3000:application
     @cabal repl --with-repl=doctest mediacopy3000:interface
-    @cabal repl --with-repl=doctest mediacopy3000-credits
 
 # Install the cross-reference checker for `just xref`
 deps-xref:
@@ -89,14 +81,13 @@ bench-render files="500":
 
 # Run the code linter (HLint) with automatic refactoring
 lint:
-    find app bench src ascmhl plugin-protocol tests tests-conformance -name "*.hs" | xargs -P {{procs}} -I {} hlint --refactor-options="-i" --refactor {}
+    find app bench src ascmhl tests tests-conformance -name "*.hs" | xargs -P {{procs}} -I {} hlint --refactor-options="-i" --refactor {}
 
 # Run the code formatters (cabal-gild, fourmolu)
 style:
     cabal-gild mediacopy3000.cabal
     cabal-gild ascmhl/ascmhl.cabal
-    cabal-gild plugin-protocol/plugin-protocol.cabal
-    fourmolu -q --mode inplace app src ascmhl plugin-protocol tests tests-conformance
+    fourmolu -q --mode inplace app src ascmhl tests tests-conformance
 
 # Start the manual's development server (VitePress)
 docs:
@@ -109,7 +100,3 @@ docs-build:
 # Build native packages with fpm (deb/rpm/pacman on Linux, osxpkg on macOS)
 package:
     ./scripts/package.sh -v head
-
-# Build and install the Credits plug-in
-install-credits:
-    ./scripts/install-credits-plugin.sh

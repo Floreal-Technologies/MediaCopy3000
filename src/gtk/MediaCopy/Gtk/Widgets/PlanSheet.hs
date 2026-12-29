@@ -4,9 +4,7 @@ module MediaCopy.Gtk.Widgets.PlanSheet
   , renderPlanSheet
   ) where
 
-import Control.Monad (zipWithM_)
 import Data.GI.Base
-import Data.Map.Strict qualified as Map
 import Data.Vector qualified as V
 import Floreal.Commons.Gtk.Bind (bind, checkRadio, closing, dialog, pair, switchRow)
 import Floreal.Commons.Gtk.Common (Cell, newCell, paddedBox, renderCell)
@@ -14,15 +12,8 @@ import GI.Adw qualified as Adw
 import GI.GLib qualified as GLib
 import GI.Gtk qualified as Gtk
 
-import MediaCopy.Domain.FieldView (FieldView)
-import MediaCopy.Domain.FieldView qualified as FieldView
-import MediaCopy.Domain.JobSpec qualified as JobSpec
 import MediaCopy.Domain.Offload qualified as Offload
-import MediaCopy.Domain.PluginCatalogue qualified as PluginCatalogue
-import MediaCopy.Domain.PluginRef (PluginRef)
-import MediaCopy.Domain.PluginRef qualified as PluginRef
 import MediaCopy.Gtk.Widgets.Common
-import MediaCopy.Gtk.Widgets.FieldRows (FieldActions (..), FieldRow (..), fieldRow)
 import MediaCopy.Interface.View.PlanSheet (BodyView (..), PhaseView (..), SealView (..), SheetPage (..), phaseView, sealChoice)
 import MediaCopy.Interface.View.Row (RowView)
 import MediaCopy.Model
@@ -30,7 +21,6 @@ import MediaCopy.Model
 data PlanSheet = PlanSheet
   { phaseCell :: Cell (Maybe PhaseView)
   , paintOpen :: Bool -> IO ()
-  , fieldsCell :: Cell (Vector (PluginRef, Vector FieldView), Map Text (Map Text Text))
   }
 
 newPlanSheet :: Adw.ApplicationWindow -> (UiMessage -> IO ()) -> IO PlanSheet
@@ -52,8 +42,7 @@ newPlanSheet window dispatch = do
   phaseCell <- newCell (renderPhase sheet)
   openControl <- dialog shell.dialog window (pure ())
   paintOpen <- bind openControl (closing (dispatch DiscardPlan))
-  fieldsCell <- newCell (renderJobFields body dispatch)
-  pure PlanSheet {phaseCell, paintOpen, fieldsCell}
+  pure PlanSheet {phaseCell, paintOpen}
 
 data Sheet = Sheet
   { dialog :: Adw.Dialog
@@ -108,10 +97,6 @@ data ReadyBody = ReadyBody
   , targetRows :: IORef (Vector Adw.ActionRow)
   , findingGroup :: Adw.PreferencesGroup
   , findingRows :: IORef (Vector Adw.ActionRow)
-  , manifestGroup :: Adw.PreferencesGroup
-  , manifestRows :: IORef (Vector Adw.ActionRow)
-  , fieldGroup :: Adw.PreferencesGroup
-  , fieldRows :: IORef (Maybe (List (PluginRef, FieldView), List FieldRow))
   , scriptExpander :: Adw.ExpanderRow
   , scriptRows :: IORef (Vector Adw.ActionRow)
   , seal :: SealControls
@@ -123,14 +108,10 @@ newReadyBody seal = do
   summaryGroup <- new Adw.PreferencesGroup [#title := "This Job"]
   targetGroup <- new Adw.PreferencesGroup [#title := "Destinations"]
   findingGroup <- new Adw.PreferencesGroup [#title := "Findings"]
-  manifestGroup <- new Adw.PreferencesGroup [#title := "Recorded in the Manifest", #description := "Plug-ins add this to each manifest the job writes"]
   Gtk.boxAppend readyBox summaryGroup
   Gtk.boxAppend readyBox seal.group
   Gtk.boxAppend readyBox targetGroup
-  fieldGroup <- new Adw.PreferencesGroup [#title := "Job Fields", #description := "Values that plug-ins ask for this job", #visible := False]
   Gtk.boxAppend readyBox findingGroup
-  Gtk.boxAppend readyBox fieldGroup
-  Gtk.boxAppend readyBox manifestGroup
   scriptGroup <- new Adw.PreferencesGroup [#title := "Details"]
   scriptExpander <- new Adw.ExpanderRow [#title := "Steps", #expanded := False]
   Adw.preferencesGroupAdd scriptGroup scriptExpander
@@ -139,8 +120,6 @@ newReadyBody seal = do
   summaryRows <- newIORef V.empty
   targetRows <- newIORef V.empty
   findingRows <- newIORef V.empty
-  manifestRows <- newIORef V.empty
-  fieldRows <- newIORef Nothing
   scriptRows <- newIORef V.empty
   pure
     ReadyBody
@@ -151,10 +130,6 @@ newReadyBody seal = do
       , targetRows
       , findingGroup
       , findingRows
-      , manifestGroup
-      , manifestRows
-      , fieldGroup
-      , fieldRows
       , scriptExpander
       , scriptRows
       , seal
@@ -165,7 +140,6 @@ renderReadyBody body view = do
   renderRows body.summaryGroup body.summaryRows view.summary
   renderRows body.targetGroup body.targetRows view.targets
   renderRows body.findingGroup body.findingRows view.findings
-  renderRows body.manifestGroup body.manifestRows view.manifest
   renderActionRows body.scriptRows (InExpander body.scriptExpander) (V.map newRow view.script)
   renderSealChoice body.seal view.seal
 
@@ -215,35 +189,6 @@ renderPlanSheet :: PlanSheet -> Model -> IO ()
 renderPlanSheet widgets current = do
   renderCell widgets.phaseCell (phaseView current.wording current.planPhase)
   widgets.paintOpen (current.planPhase /= Idle)
-  let given = foldMap (.pluginFields) (planningSpec current)
-  renderCell widgets.fieldsCell (PluginCatalogue.enabledJobFields current.plugins, given)
-
-renderJobFields :: ReadyBody -> (UiMessage -> IO ()) -> (Vector (PluginRef, Vector FieldView), Map Text (Map Text Text)) -> IO ()
-renderJobFields body dispatch (wanted, given) = do
-  let fields = [(ref, field) | (ref, plugin) <- V.toList wanted, field <- V.toList plugin]
-      layout = [(ref, withValue field FieldView.NoValue) | (ref, field) <- fields]
-  readIORef body.fieldRows >>= \case
-    Just (shown, rows) | shown == layout -> zipWithM_ (\row (ref, field) -> row.refresh (current ref field)) rows fields
-    previous -> do
-      forM_ previous (mapM_ (mapM_ (Adw.preferencesGroupRemove body.fieldGroup) . (.rows)) . snd)
-      rows <- traverse (uncurry jobFieldRow) fields
-      forM_ rows (mapM_ (Adw.preferencesGroupAdd body.fieldGroup) . (.rows))
-      writeIORef body.fieldRows (Just (layout, rows))
-      Gtk.widgetSetVisible body.fieldGroup (not (null rows))
-  where
-    withValue field value = FieldView.FieldView {key = field.key, label = field.label, kind = field.kind, required = field.required, value}
-    current ref field = maybe field.value FieldView.Value (Map.lookup ref.id given >>= Map.lookup field.key)
-    jobFieldRow ref field =
-      let send value = dispatch (SetJobField ref.id field.key value)
-      in fieldRow
-           FieldActions
-             { setText = send
-             , setBool = \flag -> send (if flag then "true" else "false")
-             , clear = send ""
-             , pickPath = dispatch (PickJobFieldPath ref.id field.key)
-             }
-           (ref.name <> ": ")
-           (withValue field (current ref field))
 
 renderRows :: Adw.PreferencesGroup -> IORef (Vector Adw.ActionRow) -> Vector RowView -> IO ()
 renderRows group rowsRef wanted = do

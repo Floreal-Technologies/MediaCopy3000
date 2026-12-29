@@ -7,7 +7,6 @@ module MediaCopy.Interface.View.PlanSheet
   , phaseView
   ) where
 
-import Ascmhl.Author qualified as Author
 import Ascmhl.OsPath qualified as OsPath
 import Ascmhl.Process qualified as Process
 import Ascmhl.Time qualified as Time
@@ -16,8 +15,6 @@ import Data.Text qualified as T
 import Data.Vector qualified as V
 import System.OsPath (takeFileName)
 
-import MediaCopy.Domain.Contributions (Contributions)
-import MediaCopy.Domain.Contributions qualified as Contributions
 import MediaCopy.Domain.Finding (Finding)
 import MediaCopy.Domain.Finding qualified as Finding
 import MediaCopy.Domain.Job qualified as Job
@@ -30,10 +27,6 @@ import MediaCopy.Domain.PlanStep qualified as PlanStep
 import MediaCopy.Domain.PlannedGeneration (PlannedGeneration)
 import MediaCopy.Domain.PlannedGeneration qualified as PlannedGeneration
 import MediaCopy.Domain.PlannedWrite qualified as PlannedWrite
-import MediaCopy.Domain.PluginFinding (PluginFinding)
-import MediaCopy.Domain.PluginFinding qualified as PluginFinding
-import MediaCopy.Domain.PluginPlan qualified as PluginPlan
-import MediaCopy.Domain.PluginRef qualified as PluginRef
 import MediaCopy.Domain.Prose qualified as Prose
 import MediaCopy.Domain.Severity qualified as Severity
 import MediaCopy.Domain.Target (Target)
@@ -100,7 +93,6 @@ data BodyView = BodyView
   { summary :: Vector RowView
   , targets :: Vector RowView
   , findings :: Vector RowView
-  , manifest :: Vector RowView
   , script :: Vector RowView
   , seal :: SealView
   }
@@ -147,7 +139,6 @@ bodyView wording plan =
     { summary = summaryOf wording plan
     , targets = V.map (targetRow wording) plan.targets
     , findings = findingRowsOf wording plan
-    , manifest = manifestRowsOf plan.plugins.contributions
     , script = scriptOf wording plan
     , seal = sealView wording plan
     }
@@ -266,25 +257,4 @@ findingRow wording finding =
 findingRowsOf :: Wording -> Plan -> Vector RowView
 findingRowsOf wording plan =
   V.map (findingRow wording) (Plan.blockers plan)
-    <> V.map (pluginFindingRow wording) (PluginPlan.blockers plan.plugins)
     <> V.map (findingRow wording) (V.filter (\finding -> finding.severity == Severity.Warning) plan.findings)
-    <> V.map (pluginFindingRow wording) (V.filter (\finding -> finding.severity == Severity.Warning) plan.plugins.findings)
-
-pluginFindingRow :: Wording -> PluginFinding -> RowView
-pluginFindingRow wording finding =
-  let (title, detail) = pluginFindingTexts wording finding
-  in (rowView title detail) {tone = Just (case finding.severity of Severity.Blocker -> Bad; Severity.Warning -> Warn)}
-
-manifestRowsOf :: Contributions -> Vector RowView
-manifestRowsOf contributions =
-  V.map authorRow contributions.authors <> metadataRow
-  where
-    authorRow author = rowView author.name (T.intercalate " · " (catMaybes [author.role, author.email, author.phone]))
-    metadataRow
-      | Map.null contributions.fileMetadata && isNothing contributions.manifestMetadata = V.empty
-      | otherwise =
-          V.singleton
-            ( rowView
-                ("Metadata for " <> Prose.plural "file" (Map.size contributions.fileMetadata) <> (if isJust contributions.manifestMetadata then " and the manifest" else ""))
-                (T.intercalate ", " (V.toList (V.map (\ref -> ref.name) contributions.contributors)))
-            )

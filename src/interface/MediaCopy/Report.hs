@@ -4,8 +4,6 @@ module MediaCopy.Report
   ) where
 
 import Ascmhl.Algo qualified as Algo
-import Ascmhl.Author (Author)
-import Ascmhl.Author qualified as Author
 import Ascmhl.Creator qualified as Creator
 import Ascmhl.Hash (Hash)
 import Ascmhl.Hash qualified as Hash
@@ -22,7 +20,6 @@ import Data.Text.Lazy.Builder qualified as TB
 import Data.Vector qualified as V
 import System.OsPath (takeFileName)
 
-import MediaCopy.Domain.Contributions qualified as Contributions
 import MediaCopy.Domain.FileOutcome qualified as FileOutcome
 import MediaCopy.Domain.FileStatus qualified as FileStatus
 import MediaCopy.Domain.Finding (Finding)
@@ -38,13 +35,6 @@ import MediaCopy.Domain.Plan (Plan)
 import MediaCopy.Domain.Plan qualified as Plan
 import MediaCopy.Domain.PlannedGeneration (PlannedGeneration)
 import MediaCopy.Domain.PlannedGeneration qualified as PlannedGeneration
-import MediaCopy.Domain.PluginFinding qualified as PluginFinding
-import MediaCopy.Domain.PluginPlan (PluginPlan)
-import MediaCopy.Domain.PluginPlan qualified as PluginPlan
-import MediaCopy.Domain.PluginRef qualified as PluginRef
-import MediaCopy.Domain.PluginReport qualified as PluginReport
-import MediaCopy.Domain.PluginState (PluginState)
-import MediaCopy.Domain.PluginState qualified as PluginState
 import MediaCopy.Domain.Prose qualified as Prose
 import MediaCopy.Domain.Target (Target)
 import MediaCopy.Domain.Target qualified as Target
@@ -56,7 +46,6 @@ renderReport wording st plan mhlHist =
   ( line "MediaCopy 3000 report"
       <> renderBody wording st plan
       <> renderFailures st
-      <> renderPlugins st.plugins
       <> foldMap renderHistory mhlHist
   )
     & TB.toLazyText
@@ -101,7 +90,6 @@ renderPlan plan =
     <> foldMap renderGeneration (Plan.plannedGenerations plan)
     <> foldMap renderTarget plan.targets
     <> foldMap renderFinding plan.findings
-    <> renderPluginPlan plan.plugins
 
 renderExistingCopy :: Job -> Builder
 renderExistingCopy = \case
@@ -221,40 +209,3 @@ renderGenerationLine gen =
         <> "  "
         <> Prose.plural "failure" gen.failures
     )
-
-renderPluginPlan :: PluginPlan -> Builder
-renderPluginPlan pluginPlan =
-  foldMap (\ref -> field "  plug-in" (ref.name <> " (" <> ref.id <> ")")) pluginPlan.active
-    <> foldMap (\finding -> line ("  " <> display finding.severity <> ": " <> display finding)) pluginPlan.findings
-    <> foldMap (field "  author" . authorText) pluginPlan.contributions.authors
-    <> metadataLine pluginPlan.contributions
-  where
-    metadataLine contributions
-      | Map.null contributions.fileMetadata && isNothing contributions.manifestMetadata = mempty
-      | otherwise =
-          field
-            "  metadata"
-            ( Prose.plural "file" (Map.size contributions.fileMetadata)
-                <> (if isJust contributions.manifestMetadata then ", manifest" else "")
-                <> " – "
-                <> T.intercalate ", " (V.toList (V.map (\ref -> ref.name) contributions.contributors))
-            )
-
-authorText :: Author -> Text
-authorText author =
-  author.name
-    <> foldMap (\role -> " (" <> role <> ")") author.role
-    <> foldMap (\email -> " <" <> email <> ">") author.email
-    <> foldMap (" " <>) author.phone
-
-renderPlugins :: PluginState -> Builder
-renderPlugins st
-  | st == PluginState.empty = mempty
-  | otherwise =
-      "\nPlug-ins:\n"
-        <> foldMap (\finding -> line (T.toUpper (display finding.severity) <> "  " <> display finding)) st.warnings
-        <> foldMap (\(ref, left) -> line ("NOT INSPECTED  " <> ref.name <> "  " <> Prose.plural "file" left)) (Map.toList st.notInspected)
-        <> foldMap annotationLines (Map.toList st.annotations)
-  where
-    annotationLines (path, notes) =
-      foldMap (\note -> line ("NOTE  " <> display path <> "  " <> note.plugin.name <> "  " <> note.label <> ": " <> note.value)) notes

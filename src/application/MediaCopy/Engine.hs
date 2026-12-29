@@ -27,8 +27,6 @@ import Effectful.State.Static.Local (State, evalState, get, modify)
 import Effectful.Time (Time, currentTime)
 import Prelude hiding (finally, throwIO)
 
-import MediaCopy.Domain.Contributions (Contributions)
-import MediaCopy.Domain.Contributions qualified as Contributions
 import MediaCopy.Domain.FileOutcome (FileOutcome)
 import MediaCopy.Domain.FileOutcome qualified as FileOutcome
 import MediaCopy.Domain.FileSize (FileSize)
@@ -48,16 +46,12 @@ import MediaCopy.Domain.PlanStep qualified as PlanStep
 import MediaCopy.Domain.PlannedGeneration qualified as PlannedGeneration
 import MediaCopy.Domain.PlannedWrite (PlannedWrite)
 import MediaCopy.Domain.PlannedWrite qualified as PlannedWrite
-import MediaCopy.Domain.PluginPlan qualified as PluginPlan
-import MediaCopy.Domain.VerifiedFile qualified as VerifiedFile
 import MediaCopy.Effects.Emit (Emit)
 import MediaCopy.Effects.Emit qualified as Emit
 import MediaCopy.Effects.FileSystem (FileSystem)
 import MediaCopy.Effects.FileSystem qualified as FileSystem
 import MediaCopy.Effects.Hasher (Hasher)
 import MediaCopy.Effects.Hasher qualified as Hasher
-import MediaCopy.Effects.Plugins (Plugins)
-import MediaCopy.Effects.Plugins qualified as Plugins
 import MediaCopy.Engine.Generation qualified as Generation
 import MediaCopy.Engine.PlanViolation (PlanViolation)
 import MediaCopy.Engine.PlanViolation qualified as PlanViolation
@@ -73,7 +67,7 @@ type Hashing es =
   , Reader Algo :> es
   )
 
-type Copying es = (Hashing es, Reader Creator :> es, Reader Contributions :> es, Plugins :> es)
+type Copying es = (Hashing es, Reader Creator :> es)
 
 type Pass es = (Copying es, Error PlanViolation :> es)
 
@@ -93,17 +87,16 @@ data FileStepResult = FileStepResult
   }
 
 execute
-  :: (FileSystem :> es, Hasher :> es, Time :> es, Emit :> es, Plugins :> es)
+  :: (FileSystem :> es, Hasher :> es, Time :> es, Emit :> es)
   => Text
   -> Plan
   -> Eff es ()
 execute hostname plan
   | Plan.blocked plan =
       V.toList (V.map (\finding -> display finding.code <> ": " <> finding.detail) (Plan.blockers plan))
-        <> V.toList (V.map display (PluginPlan.blockers plan.plugins))
-          & T.intercalate "; "
-          & JobEvent.Failed
-          & Emit.event
+        & T.intercalate "; "
+        & JobEvent.Failed
+        & Emit.event
   | otherwise = do
       startTime <- currentTime
       result <- trySync (runErrorNoCallStack @PlanViolation (evalState (start startTime) (runPlan hostname plan)))
@@ -114,9 +107,8 @@ execute hostname plan
   where
     start t = JobProgress {readSoFar = 0, lastEmit = t}
 
-endJob :: (Emit :> es, Plugins :> es) => JobEvent -> Eff es ()
-endJob terminal = do
-  Plugins.settle
+endJob :: (Emit :> es) => JobEvent -> Eff es ()
+endJob terminal =
   trySync (Emit.event terminal) >>= \case
     Left e -> Emit.event (JobEvent.Failed (T.pack (displayException e)))
     Right () -> pure ()
@@ -298,7 +290,7 @@ verifyDestinations writes srcHash = go (V.toList writes)
       if actual == srcHash then go ws else pure (FileOutcome.HashMismatch (FileOutcome.Mismatch srcHash actual))
 
 runPlan
-  :: (FileSystem :> es, Hasher :> es, Time :> es, Emit :> es, Plugins :> es, Error PlanViolation :> es, State JobProgress :> es)
+  :: (FileSystem :> es, Hasher :> es, Time :> es, Emit :> es, Error PlanViolation :> es, State JobProgress :> es)
   => Text
   -> Plan
   -> Eff es JobEvent
@@ -306,9 +298,8 @@ runPlan hostname plan = do
   fmt <- maybe (throwError PlanViolation.PlanFormatMissing) pure plan.format
   _ <- Generation.require (Job.root plan.spec.job) (plan.highestGeneration + 1)
   Emit.event (JobEvent.Planned (JobEvent.PlannedWork (V.map (\step -> (step.path, step.size)) plan.steps) plan.bytesToRead))
-  let contributions = plan.plugins.contributions
-      creator = Creator.addAuthors contributions.authors (Creator.new plan.spec.createdAt hostname "mediacopy3000" (T.pack (showVersion version)))
-  runReader creator $ runReader contributions $ runReader fmt $ case plan.execution of
+  let creator = Creator.new plan.spec.createdAt hostname "mediacopy3000" (T.pack (showVersion version))
+  runReader creator $ runReader fmt $ case plan.execution of
     Plan.CopyInto copy -> runOffloadPlan plan copy
     Plan.RecordAt record -> runGenerationPlan plan record
 
@@ -326,7 +317,7 @@ runOffloadPlan plan copy = do
 copyAfter :: (Pass es) => Plan -> Plan.CopyPass -> PassTally -> Eff es JobEvent
 copyAfter plan copy sealTally = do
   recorded <- originsForCopy plan copy
-  copied <- runSteps (inspectVerified copy.source) copy.source recorded plan.steps
+  copied <- runSteps copy.source recorded plan.steps
   forM_ copy.generations $ \planned -> do
     Emit.event JobEvent.ManifestWriting
     FileSystem.makeDirectories (V.map (RelPath.toOsPath planned.folder) planned.directories)
@@ -362,7 +353,7 @@ runSealPass
   -> Plan.SealPass
   -> Eff es (Either JobEvent PassTally)
 runSealPass patterns source pass = do
-  tally <- runSteps (\_ _ -> pure ()) source Map.empty pass.steps
+  tally <- runSteps source Map.empty pass.steps
   Emit.event JobEvent.ManifestWriting
   Generation.write pass.generation patterns tally.entries
   case pass.onFailure of
@@ -378,7 +369,7 @@ runGenerationPlan
   -> Plan.RecordPass
   -> Eff es JobEvent
 runGenerationPlan plan record = do
-  tally <- runSteps (inspectVerified record.folder) record.folder Map.empty plan.steps
+  tally <- runSteps record.folder Map.empty plan.steps
   Emit.event JobEvent.ManifestWriting
   Generation.write record.generation plan.ignorePatterns tally.entries
   pure (JobEvent.Finished (resultOf tally.failedPaths))
@@ -421,30 +412,16 @@ runStep root recorded step = case step.op of
 
 runSteps
   :: (Copying es)
-  => (PlanStep -> FileStepResult -> Eff es ())
-  -> OsPath
+  => OsPath
   -> Map RelPath Hash
   -> Vector PlanStep
   -> Eff es PassTally
-runSteps onDone root recorded steps =
-  traverse (\step -> runStep root recorded step >>= \result -> onDone step result >> pure result) steps <&> \results ->
+runSteps root recorded steps =
+  traverse (runStep root recorded) steps <&> \results ->
     PassTally
       { entries = V.mapMaybe (.manifestEntry) results
       , failedPaths = Set.fromList [step.path | (step, result) <- zip (V.toList steps) (V.toList results), FileOutcome.failed result.outcome]
       }
-
-inspectVerified :: (Plugins :> es) => OsPath -> PlanStep -> FileStepResult -> Eff es ()
-inspectVerified root step result = case result.manifestEntry of
-  Just entry
-    | not (FileOutcome.failed result.outcome) ->
-        Plugins.fileVerified
-          VerifiedFile.VerifiedFile
-            { path = step.path
-            , location = maybe (RelPath.toOsPath root step.path) (\write -> write.final) (step.writes V.!? 0)
-            , hashes = V.map (\recorded -> recorded.hash) entry.hashes
-            , size = step.size
-            }
-  _ -> pure ()
 
 resultOf :: Set RelPath -> JobResult
 resultOf failed = if Set.null failed then JobResult.AllOk else JobResult.WithFailures (Set.size failed)

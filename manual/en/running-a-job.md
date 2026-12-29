@@ -57,20 +57,6 @@ disk, and the line reads `Writing the manifest · 25 s`.
 
 ![A job that finished with no failure](images/job-finished.png)
 
-## Plug-ins
-
-![A job with a warning from a plug-in](images/job-plugins.png)
-
-When [plug-ins](plugins.md) take part in a job, the group **Plug-ins** comes after the counters.
-
-| Row | What it means |
-|---|---|
-| `Inspecting: 3 files left` | The plug-ins with `files.inspect` examine the verified files. |
-| `Credits: plug-in unavailable` | A plug-in failed, or found a problem. The text starts with the name of the plug-in. |
-| `<name>: 4 files not inspected` | A plug-in with `files.inspect` failed two times. The files that were left have no notes from it. |
-
-The first warning of each plug-in in a job also shows a notification at the bottom of the window.
-
 ## The file list
 
 ![A job with three failures](images/job-failures.png)

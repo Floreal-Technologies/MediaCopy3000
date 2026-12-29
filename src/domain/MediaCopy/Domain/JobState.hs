@@ -29,8 +29,6 @@ import MediaCopy.Domain.JobEvent qualified as JobEvent
 import MediaCopy.Domain.JobResult (JobResult)
 import MediaCopy.Domain.JobSpec (JobSpec)
 import MediaCopy.Domain.JobSpec qualified as JobSpec
-import MediaCopy.Domain.PluginState (PluginState)
-import MediaCopy.Domain.PluginState qualified as PluginState
 
 data Doing
   = OnFile FileStatus
@@ -65,7 +63,6 @@ data JobState = JobState
   , lastMovedAt :: UTCTime
   , doing :: Maybe Doing
   , throughput :: Maybe Throughput
-  , plugins :: PluginState
   }
   deriving stock (Eq, Generic, Show)
 
@@ -92,7 +89,6 @@ new spec =
     , lastMovedAt = spec.createdAt
     , doing = Nothing
     , throughput = Nothing
-    , plugins = PluginState.empty
     }
 
 rate :: JobState -> Double
@@ -139,7 +135,6 @@ apply at ev st = case ev of
   JobEvent.LogOpened p -> st {logPath = Just p}
   JobEvent.Finished r -> st {phase = Finished r, doing = Nothing}
   JobEvent.Failed msg -> st {phase = Failed msg, doing = Nothing}
-  JobEvent.PluginReported report -> st {plugins = PluginState.apply report st.plugins}
 
 minJobProgressSamplingInterval :: Double
 minJobProgressSamplingInterval = 0.5

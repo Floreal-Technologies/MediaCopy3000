@@ -1,10 +1,7 @@
 module MediaCopy.Model where
 
 import Ascmhl.History (History)
-import Ascmhl.OsPath qualified as OsPath
 import Data.Map.Strict qualified as Map
-import Data.Set qualified as Set
-import Data.Text qualified as T
 import Data.Time (UTCTime)
 import Data.Vector qualified as V
 import GHC.Generics (Generic)
@@ -24,11 +21,6 @@ import MediaCopy.Domain.Offload (Offload)
 import MediaCopy.Domain.Offload qualified as Offload
 import MediaCopy.Domain.Plan (Plan)
 import MediaCopy.Domain.Plan qualified as Plan
-import MediaCopy.Domain.PluginCatalogue (PluginCatalogue)
-import MediaCopy.Domain.PluginCatalogue qualified as PluginCatalogue
-import MediaCopy.Domain.PluginFinding qualified as PluginFinding
-import MediaCopy.Domain.PluginRef qualified as PluginRef
-import MediaCopy.Domain.PluginReport qualified as PluginReport
 import MediaCopy.Interface.Command qualified as Command
 import MediaCopy.Interface.Theme
 import MediaCopy.Interface.Translation
@@ -75,8 +67,6 @@ data Model = Model
   , closeConfirm :: Bool
   , wording :: Wording
   , reloaded :: Map SupportedLanguage Wording
-  , plugins :: PluginCatalogue
-  , pluginToasts :: Set (JobId, Text)
   , palette :: Maybe Text
   }
   deriving stock (Eq, Generic, Show)
@@ -107,8 +97,6 @@ initialModel t desktop accent =
     , closeConfirm = False
     , wording = initialWording
     , reloaded = Map.empty
-    , plugins = PluginCatalogue.empty
-    , pluginToasts = Set.empty
     , palette = Nothing
     }
 
@@ -132,12 +120,6 @@ data UiMessage
   | ConfirmClose
   | CancelClose
   | DismissToast
-  | ChangePlugin PluginCatalogue.Change
-  | PickPluginPath Text Text
-  | OpenPluginFolder Text
-  | ReloadPlugins
-  | SetJobField Text Text Text
-  | PickJobFieldPath Text Text
   | ClosePalette
   | SetPaletteQuery Text
   | RunCommand Command.Command
@@ -158,10 +140,9 @@ data Message
   | DesktopAccent Accent
   | ShowToast Text
   | WordingReloaded Wording
-  | CatalogueLoaded PluginCatalogue
   deriving stock (Eq, Show)
 
-data DialogKind = PickFolder | PickFile | SaveAs Text Text
+data DialogKind = PickFolder | SaveAs Text Text
 
 data AppEffect
   = OpenDialog DialogKind (OsPath -> Message)
@@ -171,9 +152,6 @@ data AppEffect
   | LoadHistory JobId OsPath
   | WriteFile OsPath Text
   | DestroyWindow
-  | LoadCatalogue
-  | ApplyChange PluginCatalogue.Change
-  | ShowFolder Text
   | ShowChrome Chrome
   | Notify Notification
 
@@ -188,10 +166,7 @@ data Notification = Notification
 data Scope = App | Win
   deriving stock (Eq, Show)
 
-data PreferencesPage = GeneralPreferences | PluginPreferences
-  deriving stock (Eq, Show)
-
-data Chrome = ShowPreferences PreferencesPage | ShowAbout | ShowShortcuts
+data Chrome = ShowPreferences | ShowAbout | ShowShortcuts
   deriving stock (Eq, Show)
 
 data CommandSpec = CommandSpec
@@ -215,7 +190,6 @@ commandSpec = \case
   Command.PreviousJob -> CommandSpec Win ["<Control>Page_Up"] (Just Command.NavigationSection) Nothing (const True)
   Command.CommandPalette -> CommandSpec Win ["<Control>k"] (Just Command.GeneralSection) (Just Command.GeneralSection) (const True)
   Command.Preferences -> CommandSpec App ["<Control>comma"] (Just Command.GeneralSection) (Just Command.GeneralSection) (const True)
-  Command.Plugins -> CommandSpec App ["<Control><Shift>p"] (Just Command.GeneralSection) (Just Command.GeneralSection) (const True)
   Command.KeyboardShortcuts -> CommandSpec Win ["<Control>question"] (Just Command.GeneralSection) (Just Command.GeneralSection) (const True)
   Command.About -> CommandSpec App [] Nothing (Just Command.GeneralSection) (const True)
   Command.CloseWindow -> CommandSpec Win ["<Control>w"] (Just Command.GeneralSection) Nothing (const True)
@@ -238,7 +212,7 @@ update msg model = case msg of
   PlanTargetPicked plan p -> (model, [WriteFile p (renderPlanText plan.spec plan)])
   RequestPlan job ->
     let jid = model.nextId
-        spec = JobSpec.JobSpec {id = jid, job, createdAt = model.now, pluginFields = Map.empty}
+        spec = JobSpec.JobSpec {id = jid, job, createdAt = model.now}
     in (model {nextId = succ jid, planPhase = Planning spec}, [ComputePlan spec])
   PlanComputed spec outcome -> planComputed spec outcome model
   EngineEvent jid ev
@@ -246,7 +220,7 @@ update msg model = case msg of
     | otherwise -> case Map.lookup jid model.jobs of
         Nothing -> (model, [])
         Just entry ->
-          let model1 = pluginToast jid entry.state.spec.job ev model {jobs = Map.insert jid entry {state = JobState.apply model.now ev entry.state} model.jobs}
+          let model1 = model {jobs = Map.insert jid entry {state = JobState.apply model.now ev entry.state} model.jobs}
               refresh = historyRefresh jid entry.state.spec.job ev
           in if JobEvent.isTerminal ev
                then
@@ -277,7 +251,6 @@ update msg model = case msg of
   DesktopAccent wanted -> (model {desktopAccent = wanted}, [])
   ShowToast message -> (model {toast = Just message}, [])
   WordingReloaded wording -> (model {wording, reloaded = Map.insert wording.language wording model.reloaded}, [])
-  CatalogueLoaded catalogue -> (model & #plugins .~ catalogue, [])
 
 updateUi :: UiMessage -> Model -> (Model, List AppEffect)
 updateUi msg model = case msg of
@@ -306,12 +279,6 @@ updateUi msg model = case msg of
   ConfirmClose -> confirmClose model
   CancelClose -> (model {closeConfirm = False}, [])
   DismissToast -> (model {toast = Nothing}, [])
-  ChangePlugin change -> (model, [ApplyChange change])
-  PickPluginPath pluginId key -> (model, [OpenDialog PickFile (\path -> OsPath.toText path & PluginCatalogue.SettingText & PluginCatalogue.SetSetting key & PluginCatalogue.Change pluginId & ChangePlugin & Ui)])
-  OpenPluginFolder folder -> (model, [ShowFolder folder])
-  ReloadPlugins -> (model, [LoadCatalogue])
-  SetJobField pluginId key value -> setJobField pluginId key value model
-  PickJobFieldPath pluginId key -> (model, [OpenDialog PickFile (\path -> OsPath.toText path & SetJobField pluginId key & Ui)])
   ClosePalette -> (model {palette = Nothing}, [])
   SetPaletteQuery query -> (model {palette = query <$ model.palette}, [])
   RunCommand command
@@ -334,8 +301,7 @@ runCommand command model = case command of
   Command.NextJob -> (model {selected = neighbour 1 model}, [])
   Command.PreviousJob -> (model {selected = neighbour (-1) model}, [])
   Command.CommandPalette -> (model {palette = Just ""}, [])
-  Command.Preferences -> (model, [ShowChrome (ShowPreferences GeneralPreferences)])
-  Command.Plugins -> (model, [ShowChrome (ShowPreferences PluginPreferences)])
+  Command.Preferences -> (model, [ShowChrome ShowPreferences])
   Command.KeyboardShortcuts -> (model, [ShowChrome ShowShortcuts])
   Command.About -> (model, [ShowChrome ShowAbout])
   Command.CloseWindow -> updateUi RequestClose model
@@ -368,8 +334,7 @@ clearFinished model =
       selected' = case model.selected of
         Just jid | Map.member jid kept -> Just jid
         _ -> Nothing
-      toasts = Set.filter (\(jid, _) -> Map.member jid kept) model.pluginToasts
-  in (model {jobs = kept, selected = selected', pluginToasts = toasts}, [])
+  in (model {jobs = kept, selected = selected'}, [])
 
 confirmClose :: Model -> (Model, List AppEffect)
 confirmClose model =
@@ -454,32 +419,6 @@ replanIfChanged changed apply model = case planningSpec model of
     , changed oj ->
         let spec' = spec {JobSpec.job = Job.Offload (apply oj)}
         in (model {planPhase = Planning spec'}, [ComputePlan spec'])
-  _ -> (model, [])
-
-pluginToast :: JobId -> Job -> JobEvent -> Model -> Model
-pluginToast jid job ev model = case ev of
-  JobEvent.PluginReported (PluginReport.Warned finding)
-    | not (Set.member (jid, finding.plugin.id) model.pluginToasts) ->
-        model
-          { toast = Just (pluginToastText model.wording (Job.label job) finding)
-          , pluginToasts = Set.insert (jid, finding.plugin.id) model.pluginToasts
-          }
-  _ -> model
-
-setJobField :: Text -> Text -> Text -> Model -> (Model, List AppEffect)
-setJobField pluginId key value model = case planningSpec model of
-  Just spec
-    | fields /= spec.pluginFields ->
-        let spec' = spec {JobSpec.pluginFields = fields}
-            phase = case model.planPhase of
-              Ready shown -> Refreshing shown spec'
-              Refreshing shown _ -> Refreshing shown spec'
-              _ -> Planning spec'
-        in (model {planPhase = phase}, [ComputePlan spec'])
-    where
-      fields
-        | T.null value = Map.filter (not . Map.null) (Map.adjust (Map.delete key) pluginId spec.pluginFields)
-        | otherwise = Map.insertWith Map.union pluginId (Map.singleton key value) spec.pluginFields
   _ -> (model, [])
 
 offered :: Plan -> PlanPhase -> PlanPhase

@@ -28,7 +28,6 @@ Si aucune tâche n’est sélectionnée, la touche « suivante » sélectionne
 | Touche | Action |
 |---|---|
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | `Préférences` |
-| <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>P</kbd> | `Extensions` |
 | <kbd>Ctrl</kbd>+<kbd>K</kbd> | `Palette de commandes…` |
 | <kbd>Ctrl</kbd>+<kbd>?</kbd> | `Raccourcis clavier` |
 | <kbd>Ctrl</kbd>+<kbd>W</kbd> | `Fermer la fenêtre` |

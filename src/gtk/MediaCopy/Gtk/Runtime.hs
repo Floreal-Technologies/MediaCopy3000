@@ -87,5 +87,4 @@ buildAndPresent loopRef environment startup app = do
   when (isNothing startup) (everyOnBehalf widgets.window 1_000 (\_ -> runIn environment currentTime >>= dispatchNow . Tick))
   widgets.render model
   Gtk.windowPresent widgets.window
-  when (isNothing startup) (dispatchNow (Ui ReloadPlugins))
   forM_ startup (seeded environment widgets.window (\command -> command & RunCommand & Ui & dispatchNow) (replaceModel runtime))

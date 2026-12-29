@@ -30,7 +30,6 @@ data Command
   | PreviousJob
   | CommandPalette
   | Preferences
-  | Plugins
   | KeyboardShortcuts
   | About
   | CloseWindow
@@ -55,7 +54,6 @@ commandId = \case
   NextJob -> "next-job"
   PreviousJob -> "previous-job"
   Preferences -> "preferences"
-  Plugins -> "plugins"
   KeyboardShortcuts -> "keyboard-shortcuts"
   About -> "about"
   CloseWindow -> "close-window"
@@ -81,7 +79,6 @@ commandLabel wording command = getTranslation wording (reference command) []
       NextJob -> Messages.commandNextJob
       PreviousJob -> Messages.commandPreviousJob
       Preferences -> Messages.commandPreferences
-      Plugins -> Messages.commandPlugins
       KeyboardShortcuts -> Messages.commandKeyboardShortcuts
       About -> Messages.commandAbout
       CloseWindow -> Messages.commandCloseWindow

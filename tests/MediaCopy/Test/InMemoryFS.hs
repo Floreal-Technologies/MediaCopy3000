@@ -173,9 +173,7 @@ runFileSystemMem fsRef =
       when fs.failOnManifestWrite (ioError (userError "injected manifest write"))
       alter fsRef (withTextFile p t)
     FileSystem.MakeDirectories dirs -> liftIO (V.mapM_ (\dir -> alter fsRef (withDir dir)) dirs)
-    FileSystem.ListDirectory (slashedPath -> dir) -> liftIO (readIORef fsRef <&> listDirectoryMem dir)
     FileSystem.DoesFileExist (slashedPath -> p) -> liftIO (readIORef fsRef <&> \fs -> Map.member p fs.files)
-    FileSystem.DoesDirectoryExist (slashedPath -> p) -> liftIO (readIORef fsRef <&> dirExists p)
     FileSystem.ReadBytes (slashedPath -> p) -> liftIO (readWholeMem fsRef p)
     FileSystem.AppendBytes (slashedPath -> p) bytes -> liftIO (failIfInjected fsRef p >> alter fsRef (appendMem p bytes))
     FileSystem.WriteBytes p bytes -> liftIO (alter fsRef (withFile p bytes))
@@ -285,18 +283,6 @@ dirsBelow root fs =
 appendMem :: OsPath -> ByteString -> MemFS -> MemFS
 appendMem p bytes fs = withFiles (Map.insertWith (\new old -> (fst old <> fst new, snd old)) p (bytes, epoch) fs.files) fs
 
-entriesBelow :: OsPath -> MemFS -> List OsPath
-entriesBelow dir fs = filter (isPrefixOf (withTrailingSlash dir)) (Map.keys fs.files <> Set.toList fs.dirs)
-
-listDirectoryMem :: OsPath -> MemFS -> Maybe (List OsPath)
-listDirectoryMem dir fs
-  | not (dirExists dir fs) = Nothing
-  | otherwise = Just (Set.toList (Set.fromList (mapMaybe firstComponent (entriesBelow dir fs))))
-  where
-    firstComponent k = case splitDirectories (makeRelative dir k) of
-      component : _ -> Just component
-      [] -> Nothing
-
 listHistoryMem :: OsPath -> MemFS -> Maybe (Vector OsPath)
 listHistoryMem folder fs
   | not (dirExists dir fs) = Nothing
@@ -320,7 +306,7 @@ offloadJob source dests sealFirst =
   Offload.Offload {source, destinations = NE.fromList dests, sealFirst, existingCopy = Nothing}
 
 specOf :: Job -> JobSpec
-specOf job = JobSpec.JobSpec {id = JobId.JobId 1, job, createdAt = epoch, pluginFields = mempty}
+specOf job = JobSpec.JobSpec {id = JobId.JobId 1, job, createdAt = epoch}
 
 sampleSpec :: JobSpec
 sampleSpec = specOf (Job.Offload (offloadJob [osp|/src|] [[osp|/dst|]] Offload.UseHistory))

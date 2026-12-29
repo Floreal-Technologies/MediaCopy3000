@@ -11,6 +11,5 @@ data JobSpec = JobSpec
   { id :: JobId
   , job :: Job
   , createdAt :: UTCTime
-  , pluginFields :: Map Text (Map Text Text)
   }
   deriving stock (Eq, Show)

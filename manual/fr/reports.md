@@ -63,29 +63,6 @@ MISSING Sidecar/A001C001.wav
 
 Une vérification ou un scellement inclut également une section `History:`, avec une ligne pour chaque génération.
 
-## Les extensions dans le rapport
-
-Une tâche avec des [extensions](plugins.md) ajoute des lignes au bloc `Plan` :
-
-```
-  plug-in: Credits (tech.floreal.credits)
-  author: Jane Doe (DIT) <jane@example.com>
-  author: Sam Roe (Camera operator)
-```
-
-Elle reçoit aussi une section `Plug-ins:`, avec une ligne pour chaque événement :
-
-```
-Plug-ins:
-WARNING  Credits: plug-in unavailable – contribute timed out after 30 s
-```
-
-| Ligne | Signification |
-|---|---|
-| `WARNING` | Une extension a échoué pendant la tâche, ou a donné un avertissement sur un fichier. |
-| `NOT INSPECTED` | Les fichiers qu’une extension avec `files.inspect` n’a pas inspectés, après deux échecs. |
-| `NOTE` | Une note d’une extension sur un fichier. |
-
 ## Pourquoi le plan y figure
 
 Le bloc `Plan` est l’élément qui transforme le rapport en une piste d’audit.

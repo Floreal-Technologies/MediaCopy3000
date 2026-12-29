@@ -56,7 +56,6 @@ function sidebarGuideUtilisateur(): DefaultTheme.SidebarItem[] {
     { text: "Constats", link: "findings" },
     { text: "Le journal des événements", link: "event-log" },
     { text: "La ligne de commande", link: "command-line"},
-    { text: "Extensions", link: "plugins" },
     { text: "Préférences", items: [{ text: "Apparence", link: "appearance" }] },
     { text: "Raccourcis clavier", link: "keyboard" },
   ]

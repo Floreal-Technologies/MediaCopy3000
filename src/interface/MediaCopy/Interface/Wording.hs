@@ -23,9 +23,6 @@ module MediaCopy.Interface.Wording
   , processKindText
   , targetStateText
   , findingText
-  , pluginFaultText
-  , pluginFindingTexts
-  , pluginToastText
   ) where
 
 import Ascmhl.OsPath qualified as OsPath
@@ -45,9 +42,6 @@ import MediaCopy.Domain.JobResult qualified as JobResult
 import MediaCopy.Domain.JobState (JobState)
 import MediaCopy.Domain.JobState qualified as JobState
 import MediaCopy.Domain.PlannedWrite qualified as PlannedWrite
-import MediaCopy.Domain.PluginFinding (PluginFinding)
-import MediaCopy.Domain.PluginFinding qualified as PluginFinding
-import MediaCopy.Domain.PluginRef qualified as PluginRef
 import MediaCopy.Domain.Target qualified as Target
 import MediaCopy.Interface.Translation
 import MediaCopy.Interface.Translation.English qualified as English
@@ -296,37 +290,3 @@ findingText wording code = getTranslation wording reference []
       Finding.ManifestUnreadable -> findingManifestUnreadable
       Finding.NoSeal -> findingNoSeal
       Finding.AlreadySealed -> findingAlreadySealed
-
--- |
--- >>> pluginFaultText (embeddedWording English) (PluginFinding.FieldMissing "camera")
--- "the field camera has no valid value"
--- >>> pluginFaultText (embeddedWording French) (PluginFinding.Unavailable "timed out")
--- "extension indisponible"
-pluginFaultText :: Wording -> PluginFinding.Fault -> Text
-pluginFaultText wording = \case
-  PluginFinding.Unavailable _ -> getTranslation wording pluginUnavailable []
-  PluginFinding.FieldMissing field -> getTranslation wording pluginFieldMissing [("field", str field)]
-  PluginFinding.BadOutput _ -> getTranslation wording pluginBadOutput []
-
--- |
--- >>> let probe = PluginRef.PluginRef {id = "tech.floreal.probe", name = "Probe"}
--- >>> pluginFindingTexts (embeddedWording French) PluginFinding.PluginFinding {plugin = probe, severity = Severity.Blocker, about = PluginFinding.Faulted (PluginFinding.Unavailable "timed out after 30 s")}
--- ("Probe\160: extension indisponible","timed out after 30 s")
-pluginFindingTexts :: Wording -> PluginFinding -> (Text, Text)
-pluginFindingTexts wording finding = (titled title, detail)
-  where
-    titled text = getTranslation wording pluginFinding [("plugin", str finding.plugin.name), ("title", str text)]
-    (title, detail) = case finding.about of
-      PluginFinding.Said says -> (says.title, says.detail)
-      PluginFinding.Faulted fault -> (pluginFaultText wording fault, faultReason fault)
-    faultReason = \case
-      PluginFinding.Unavailable reason -> reason
-      PluginFinding.FieldMissing _ -> ""
-      PluginFinding.BadOutput reason -> reason
-
--- |
--- >>> let probe = PluginRef.PluginRef {id = "tech.floreal.probe", name = "Probe"}
--- >>> pluginToastText (embeddedWording English) "A001" PluginFinding.PluginFinding {plugin = probe, severity = Severity.Warning, about = PluginFinding.Faulted (PluginFinding.Unavailable "exit code 4")}
--- "A001: Probe: plug-in unavailable"
-pluginToastText :: Wording -> Text -> PluginFinding -> Text
-pluginToastText wording label finding = getTranslation wording toastPlugin [("label", str label), ("message", str (fst (pluginFindingTexts wording finding)))]

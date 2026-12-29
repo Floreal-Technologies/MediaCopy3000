@@ -112,14 +112,6 @@ toast-job-failed = { $label } : échec – { $message }
 dialog-save-plan = Enregistrer le plan
 dialog-save-report = Enregistrer le rapport
 
-## Plug-ins
-
-plugin-finding = { $plugin } : { $title }
-plugin-unavailable = extension indisponible
-plugin-field-missing = le champ { $field } n’a pas de valeur valide
-plugin-bad-output = l’extension a envoyé une réponse invalide
-toast-plugin = { $label } : { $message }
-
 ## Commands
 
 command-new-offload = Nouveau déchargement…
@@ -132,7 +124,6 @@ command-clear-finished = Effacer les tâches terminées
 command-next-job = Tâche suivante
 command-previous-job = Tâche précédente
 command-preferences = Préférences
-command-plugins = Extensions
 command-keyboard-shortcuts = Raccourcis clavier
 command-about = À propos de MediaCopy 3000
 command-close-window = Fermer la fenêtre

@@ -20,7 +20,6 @@ import Ascmhl.ManifestEntry (ManifestEntry)
 import Ascmhl.ManifestEntry qualified as ManifestEntry
 import Ascmhl.OsPath qualified as OsPath
 import Ascmhl.RelPath qualified as RelPath
-import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text.Encoding qualified as TE
 import Data.Vector qualified as V
@@ -28,8 +27,6 @@ import Effectful.Error.Static (Error, runErrorNoCallStack)
 import Effectful.Reader.Static (Reader, ask)
 import System.OsPath (takeFileName)
 
-import MediaCopy.Domain.Contributions (Contributions)
-import MediaCopy.Domain.Contributions qualified as Contributions
 import MediaCopy.Domain.DirectoryHash (DirectoryHashError)
 import MediaCopy.Domain.DirectoryHash qualified as DirectoryHash
 import MediaCopy.Domain.JobEvent qualified as JobEvent
@@ -53,7 +50,7 @@ require folder number = do
   pure chain
 
 write
-  :: (FileSystem :> es, Hasher :> es, Emit :> es, Error PlanViolation :> es, Reader Algo :> es, Reader Creator :> es, Reader Contributions :> es)
+  :: (FileSystem :> es, Hasher :> es, Emit :> es, Error PlanViolation :> es, Reader Algo :> es, Reader Creator :> es)
   => PlannedGeneration
   -> Vector Text
   -> Vector FileEntry
@@ -71,18 +68,15 @@ write planned patterns files = do
         mtime <- FileSystem.mtimeOf (RelPath.toOsPath planned.folder path)
         pure (DirectoryEntry.new path mtime (DirHash.new t pair.content pair.structure))
   dirRows <- traverse dirEntry rows
-  contributions <- ask @Contributions
-  let described = V.map (\e -> maybe e (\fragment -> FileEntry.withMetadata fragment e) (Map.lookup e.path contributions.fileMetadata)) files
-      entries = ManifestEntry.ordered described dirRows
+  let entries = ManifestEntry.ordered files dirRows
   PlanViolation.orThrow (requirePlaced files entries)
   let manifest =
-        maybe id Manifest.withMetadata contributions.manifestMetadata $
-          Manifest.new
-            creator
-            planned.process
-            (DirHash.new t rootPair.content rootPair.structure)
-            patterns
-            entries
+        Manifest.new
+          creator
+          planned.process
+          (DirHash.new t rootPair.content rootPair.structure)
+          patterns
+          entries
       txt = Manifest.render manifest
       bytes = TE.encodeUtf8 txt
   FileSystem.writeTextAtomically planned.manifest txt

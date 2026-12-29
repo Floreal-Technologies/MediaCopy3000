@@ -41,22 +41,6 @@ Le blocage `la destination contient des fichiers absents de la source` en illust
 | `la source multimédia est en lecture seule` | Vous avez demandé de sceller d’abord la source multimédia, mais elle n’est pas accessible en écriture. La copie s’exécute sans scellement. | Rendez la source multimédia accessible en écriture et relancez la planification, ou acceptez la copie sans scellement. |
 | `le dossier est déjà scellé` | La source multimédia contient déjà une génération, et cette tâche en créerait une autre. | Désactivez l’option **Seal the media source first** ou utilisez **Vérifier le dossier…**. |
 
-## Constats des extensions
-
-Une [extension](plugins.md) peut ajouter ses propres constats. Leur texte vient de l’extension,
-après son nom. Une extension ne peut donner un blocage que si vous lui accordez `block` et `plan.inspect`.
-
-MediaCopy 3000 donne lui-même trois constats sur les extensions :
-
-| Message affiché | Signification | Action requise |
-|---|---|---|
-| `extension indisponible` | L’extension n’a pas répondu à temps, ou a refusé de démarrer. Le détail donne la raison. | Lancez `mediacopy3000 plan` et lisez sa sortie d’erreur. Réparez l’extension, ou mettez `enabled` à `false` dans `plugins.json`. |
-| `le champ … n’a pas de valeur valide` | Un réglage ou un champ de tâche de l’extension n’a pas de valeur, ou a une valeur que l’extension n’accepte pas. | Donnez la valeur dans `plugins.json`, ou avec `--plugin-field`. |
-| `l’extension a envoyé une réponse invalide` | La réponse ne respecte pas le protocole, par exemple des métadonnées hors de l’espace de noms de l’extension. | Prévenez l’auteur de l’extension. Le détail donne la raison. |
-
-Chacun des trois est un blocage pour une extension avec `manifest.write`, et pour une extension avec
-la capacité `block` et `plan.inspect`. Pour toute autre extension, c’est un avertissement.
-
 ## Constats dans le rapport
 
 Chaque constat figure dans le bloc `Plan` du rapport enregistré, accompagné de sa gravité et de ses détails :

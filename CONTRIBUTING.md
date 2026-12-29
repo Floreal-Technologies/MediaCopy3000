@@ -77,27 +77,14 @@ and type `just` in the project repository to see all the available commands.
 
 ## Architecture
 
-The repository holds four packages:
+The repository holds two packages:
 
 - `ascmhl`, which is the format of the manifests;
-- `plugin-protocol`, which is the format between the application and its plug-ins;
-- `mediacopy3000-credits`, which is the Credits plug-in;
 - `mediacopy3000`, which is the application.
 
 ### ascmhl
 
 `ascmhl` is a stand-alone library that implements the ASC Media Hash List file format.
-
-### plugin-protocol
-
-`plugin-protocol` holds the types of the messages between the application and its plug-ins. The
-JSON schema `plugin-protocol/schema/protocol-1.schema.json` comes from these types. To write it
-again after a change, run `just schema`.
-
-### mediacopy3000-credits
-
-`mediacopy3000-credits`, in `plugins/credits/`, is a plug-in that puts the crew into each manifest.
-To build and install it, run `just install-credits`.
 
 ### mediacopy3000
 

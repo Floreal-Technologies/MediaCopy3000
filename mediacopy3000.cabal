@@ -68,10 +68,8 @@ library domain
   hs-source-dirs: src/domain
   -- cabal-gild: discover src/domain
   exposed-modules:
-    MediaCopy.Domain.Contributions
     MediaCopy.Domain.Destination
     MediaCopy.Domain.DirectoryHash
-    MediaCopy.Domain.FieldView
     MediaCopy.Domain.FileOutcome
     MediaCopy.Domain.FileSize
     MediaCopy.Domain.FileStatus
@@ -90,18 +88,11 @@ library domain
     MediaCopy.Domain.PlannedGeneration
     MediaCopy.Domain.PlannedWrite
     MediaCopy.Domain.PlanStep
-    MediaCopy.Domain.PluginCatalogue
-    MediaCopy.Domain.PluginFinding
-    MediaCopy.Domain.PluginPlan
-    MediaCopy.Domain.PluginRef
-    MediaCopy.Domain.PluginReport
-    MediaCopy.Domain.PluginState
     MediaCopy.Domain.Preflight
     MediaCopy.Domain.Prose
     MediaCopy.Domain.Severity
     MediaCopy.Domain.Target
     MediaCopy.Domain.Tree
-    MediaCopy.Domain.VerifiedFile
 
   build-depends:
     ascmhl,
@@ -109,7 +100,6 @@ library domain
     containers,
     effectful-core,
     filepath,
-    plugin-protocol,
     text,
     text-display,
     time,
@@ -128,31 +118,16 @@ library application
     MediaCopy.Effects.FileSystem
     MediaCopy.Effects.FileSystem.Native
     MediaCopy.Effects.Hasher
-    MediaCopy.Effects.Plugins
     MediaCopy.Engine
     MediaCopy.Engine.Generation
     MediaCopy.Engine.Planner
     MediaCopy.Engine.PlanViolation
     MediaCopy.EventLog
     MediaCopy.Mhl.Store
-    MediaCopy.Plugin.Catalogue
-    MediaCopy.Plugin.Connection
-    MediaCopy.Plugin.Connection.Native
-    MediaCopy.Plugin.Discovery
-    MediaCopy.Plugin.Fields
-    MediaCopy.Plugin.Grant
-    MediaCopy.Plugin.Installed
-    MediaCopy.Plugin.Ready
-    MediaCopy.Plugin.Session
-    MediaCopy.Plugin.Setup
-    MediaCopy.Plugin.Tracer
-    MediaCopy.Plugin.Wire
 
   other-modules: Paths_mediacopy3000
   autogen-modules: Paths_mediacopy3000
   build-depends:
-    aeson,
-    aeson-pretty,
     ascmhl,
     async,
     bytestring,
@@ -171,7 +146,6 @@ library application
     mediacopy3000:domain,
     monad-time-effectful,
     os-string,
-    plugin-protocol,
     primitive,
     process,
     stm,
@@ -208,7 +182,6 @@ library interface
     MediaCopy.Interface.View.JobDetail
     MediaCopy.Interface.View.JobRow
     MediaCopy.Interface.View.PlanSheet
-    MediaCopy.Interface.View.Plugins
     MediaCopy.Interface.View.Row
     MediaCopy.Interface.Wording
     MediaCopy.Model
@@ -224,7 +197,6 @@ library interface
     fluent-syntax,
     mediacopy3000:domain,
     optics-core,
-    plugin-protocol,
     scientific,
     template-haskell,
     text,
@@ -246,7 +218,6 @@ library demo
     filepath,
     mediacopy3000:domain,
     mediacopy3000:interface,
-    plugin-protocol,
     text,
     text-display,
     time,
@@ -260,7 +231,6 @@ library runtime
   build-depends:
     async,
     containers,
-    effectful-core,
     floreal-commons,
     log-effectful ^>=1.0,
     mediacopy3000:application,
@@ -301,7 +271,6 @@ library
     MediaCopy.Gtk.Theme
     MediaCopy.Gtk.View
     MediaCopy.Gtk.Widgets.Common
-    MediaCopy.Gtk.Widgets.FieldRows
     MediaCopy.Gtk.Widgets.FileRow
     MediaCopy.Gtk.Widgets.History
     MediaCopy.Gtk.Widgets.JobDetail
@@ -310,7 +279,6 @@ library
     MediaCopy.Gtk.Widgets.Lists
     MediaCopy.Gtk.Widgets.OffloadDialog
     MediaCopy.Gtk.Widgets.PlanSheet
-    MediaCopy.Gtk.Widgets.PluginsPage
     MediaCopy.Gtk.Widgets.Preferences
 
   other-modules: Paths_mediacopy3000
@@ -344,7 +312,6 @@ library
     mediacopy3000:resources,
     mediacopy3000:runtime,
     monad-time-effectful,
-    plugin-protocol,
     text,
     text-display,
     time,
@@ -378,7 +345,6 @@ executable mediacopy3000
     mediacopy3000:interface,
     monad-time-effectful,
     optparse-applicative,
-    plugin-protocol,
     text,
     text-display,
 
@@ -426,8 +392,6 @@ test-suite core-test
     MediaCopy.Domain.HashFormatTest
     MediaCopy.Domain.JobTest
     MediaCopy.Domain.PartTest
-    MediaCopy.Domain.PluginCatalogueTest
-    MediaCopy.Domain.PluginReportTest
     MediaCopy.Effects.FileSystemTest
     MediaCopy.FlowTest
     MediaCopy.Interface.PaletteTest
@@ -435,16 +399,11 @@ test-suite core-test
     MediaCopy.Interface.View.PlanSheetTest
     MediaCopy.Interface.WordingTest
     MediaCopy.ModelTest
-    MediaCopy.Plugin.CatalogueTest
-    MediaCopy.Plugin.FieldsTest
-    MediaCopy.Plugin.SetupTest
-    MediaCopy.Plugin.WireTest
     MediaCopy.Test.FakeWorld
     MediaCopy.Test.Harness
     MediaCopy.Test.InMemoryFS
 
   build-depends:
-    aeson,
     ascmhl,
     bytestring,
     containers,
@@ -463,7 +422,6 @@ test-suite core-test
     mediacopy3000:runtime,
     monad-time-effectful,
     os-string,
-    plugin-protocol,
     stm,
     tasty,
     tasty-hedgehog,

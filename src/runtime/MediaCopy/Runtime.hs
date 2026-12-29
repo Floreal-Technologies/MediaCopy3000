@@ -14,13 +14,11 @@ module MediaCopy.Runtime
   ) where
 
 import Control.Concurrent.Async
-import Control.Concurrent.MVar (MVar, newMVar, withMVar)
 import Control.Concurrent.STM (STM, TVar, atomically, modifyTVar', newTVarIO, readTVar)
 import Control.Exception
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Vector qualified as V
-import Effectful (inject)
 import Effectful.Log (logAttention_)
 import Floreal.Commons.Environment (getHostName)
 import Floreal.Commons.Exception (guarded)
@@ -31,13 +29,9 @@ import MediaCopy.Domain.JobSpec (JobSpec)
 import MediaCopy.Domain.JobSpec qualified as JobSpec
 import MediaCopy.Domain.Plan (Plan)
 import MediaCopy.Domain.Plan qualified as Plan
-import MediaCopy.Domain.PluginCatalogue qualified as PluginCatalogue
-import MediaCopy.Domain.PluginReport (PluginReport)
-import MediaCopy.Domain.PluginReport qualified as PluginReport
 import MediaCopy.Effects.AppStack (AppStack)
 import MediaCopy.Effects.Emit qualified as Emit
 import MediaCopy.Effects.FileSystem qualified as FileSystem
-import MediaCopy.Effects.Plugins qualified as Plugins
 import MediaCopy.Engine qualified as Engine
 import MediaCopy.Engine.Planner qualified as Planner
 import MediaCopy.EventLog qualified as EventLog
@@ -45,10 +39,6 @@ import MediaCopy.Interface.Translation
 import MediaCopy.Interface.Wording (noHistoryText)
 import MediaCopy.Mhl.Store qualified as Store
 import MediaCopy.Model
-import MediaCopy.Plugin.Catalogue qualified as Catalogue
-import MediaCopy.Plugin.Ready qualified as Plugin (Ready)
-import MediaCopy.Plugin.Session qualified as Session
-import MediaCopy.Plugin.Setup qualified as Setup
 import MediaCopy.Report (renderPlanText)
 
 -- | What the window gives the runtime. All calls happen on the loop thread, except 'post'.
@@ -59,7 +49,6 @@ data Shell = Shell
   , openDialog :: DialogKind -> (OsPath -> Message) -> IO ()
   , destroyWindow :: IO ()
   , showChrome :: Chrome -> IO ()
-  , showFolder :: Text -> IO ()
   , notify :: Notification -> IO ()
   }
 
@@ -75,7 +64,6 @@ data Runtime = Runtime
   , engine :: IORef (Maybe (JobId, Async ()))
   , planner :: IORef (Maybe (JobId, Async ()))
   , workers :: IORef (Set (Async ()))
-  , catalogueLock :: MVar ()
   , threads :: TVar Int
   }
 
@@ -87,9 +75,8 @@ newRuntime shell runner model = do
   engine <- newIORef Nothing
   planner <- newIORef Nothing
   workers <- newIORef Set.empty
-  catalogueLock <- newMVar ()
   threads <- newTVarIO 0
-  pure Runtime {shell, runner, modelRef, busy, pending, engine, planner, workers, catalogueLock, threads}
+  pure Runtime {shell, runner, modelRef, busy, pending, engine, planner, workers, threads}
 
 -- | Fold a message through 'update', render the new model, and run its effects. A message sent
 -- while the loop runs waits in a queue and runs after the current one. A message that throws
@@ -144,7 +131,7 @@ replaceModel runtime model = do
 -- starts and down when the watcher ends, after it has posted what the outcome needs. So a worker
 -- that waits in 'post' counts 1, and @0@ means that no effect thread can post any more. Every other
 -- effect thread counts 1 from before its start to its end. Threads that a thread starts on its own,
--- such as the job log writer or a plug-in session, are not counted.
+-- such as the job log writer, are not counted.
 --
 -- Read it on the thread that calls 'dispatch', after 'dispatch' returns.
 inFlight :: Runtime -> STM Int
@@ -167,9 +154,6 @@ runEffect runtime model effect = toasting runtime.shell.post $ case effect of
   LoadHistory jobId folder -> loadHistory runtime wording jobId folder
   WriteFile path text -> run runtime (FileSystem.writeTextAtomically path text)
   DestroyWindow -> runtime.shell.destroyWindow
-  LoadCatalogue -> void $ counted runtime (withMVar runtime.catalogueLock (const (reloadCatalogue runtime)))
-  ApplyChange change -> changeWorker runtime change
-  ShowFolder folder -> runtime.shell.showFolder folder
   ShowChrome chrome -> runtime.shell.showChrome chrome
   Notify notification -> runtime.shell.notify notification
   where
@@ -215,21 +199,6 @@ toasting post action = guarded action >>= either (toastFailure post) pure
 toastFailure :: (Message -> IO ()) -> SomeException -> IO ()
 toastFailure post err = post (ShowToast (T.pack (displayException err)))
 
-changeWorker :: Runtime -> PluginCatalogue.Change -> IO ()
-changeWorker runtime change =
-  void $ counted runtime $ withMVar runtime.catalogueLock $ \() -> do
-    guarded (run runtime (Catalogue.apply change)) >>= \case
-      Left err -> toastFailure runtime.shell.post err
-      Right (Left problem) -> runtime.shell.post (ShowToast problem)
-      Right (Right ()) -> pure ()
-    reloadCatalogue runtime
-
-reloadCatalogue :: Runtime -> IO ()
-reloadCatalogue runtime =
-  guarded (run runtime Catalogue.load) >>= \case
-    Left err -> toastFailure runtime.shell.post err
-    Right catalogue -> runtime.shell.post (CatalogueLoaded catalogue)
-
 startJob :: Runtime -> Plan -> IO ()
 startJob runtime plan = do
   let spec = plan.spec
@@ -246,18 +215,10 @@ startJob runtime plan = do
         atomicModifyIORef' runtime.engine (\held -> (clearWhen spec.id held, ()))
   void $ tracked runtime registered after $ do
     forM_ previous (waitCatch . snd)
-    setup <- run runtime Setup.load
     run runtime $
       EventLog.with spec (renderPlanText spec plan) $ \logPath logLine -> do
         forM_ logPath (\logFile -> logFile & JobEvent.LogOpened & sink & liftIO)
-        let reported report = do
-              logLine (JobEvent.PluginReported report)
-              unless (logOnly report) (liftIO (sink (JobEvent.PluginReported report)))
-            emitted ev = logLine ev >> liftIO (sink ev)
-        if Plan.blocked plan
-          then Emit.runWith emitted (Plugins.runNone (Engine.execute host plan))
-          else Session.with (pluginConfig setup.ready reported) Session.RunStage plan $ \session ->
-            Plugins.runSession session (Emit.runWith (inject . emitted) (Engine.execute host plan))
+        Emit.runWith (\ev -> logLine ev >> liftIO (sink ev)) (Engine.execute host plan)
 
 loadHistory :: Runtime -> Wording -> JobId -> OsPath -> IO ()
 loadHistory runtime wording jobId folder = void $ counted runtime $ do
@@ -270,11 +231,7 @@ loadHistory runtime wording jobId folder = void $ counted runtime $ do
 planWorker :: Runtime -> JobSpec -> IO ()
 planWorker runtime spec = do
   worker <- tracked runtime (\_ -> pure ()) (\_ -> pure ()) $ do
-    attempt <- guarded $ do
-      plan <- run runtime (Planner.plan spec)
-      setup <- run runtime Setup.load
-      forM_ setup.grantsProblem (runtime.shell.post . ShowToast)
-      run runtime (Session.inspectPlan (pluginConfig setup.ready (logAttention_ . display)) plan)
+    attempt <- guarded (run runtime (Planner.plan spec))
     case attempt of
       Left err -> runtime.shell.post (PlanComputed spec (Left (T.pack (displayException err))))
       Right plan -> runtime.shell.post (PlanComputed spec (Right plan))
@@ -283,19 +240,6 @@ planWorker runtime spec = do
 
 run :: Runtime -> Eff AppStack a -> IO a
 run Runtime {runner = Runner through} = through
-
-pluginConfig :: Vector Plugin.Ready -> (PluginReport -> Eff AppStack ()) -> Session.Config AppStack
-pluginConfig plugins report =
-  Session.Config
-    { plugins
-    , locale = languageCode English
-    , report
-    }
-
-logOnly :: PluginReport -> Bool
-logOnly = \case
-  PluginReport.Logged _ _ -> True
-  _ -> False
 
 clearWhen :: JobId -> Maybe (JobId, Async ()) -> Maybe (JobId, Async ())
 clearWhen finished held = case held of

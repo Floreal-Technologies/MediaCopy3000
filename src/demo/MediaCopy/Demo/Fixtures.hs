@@ -15,10 +15,6 @@ module MediaCopy.Demo.Fixtures
   , partialPlan
   , verifyPlan
   , sealPlan
-  , pluginCatalogue
-  , pluginSpec
-  , pluginPlan
-  , pluginReports
   , history
   , hashOf
   , osp
@@ -27,7 +23,6 @@ module MediaCopy.Demo.Fixtures
   ) where
 
 import Ascmhl.Algo qualified as Algo
-import Ascmhl.Author qualified as Author
 import Ascmhl.Chain (Chain)
 import Ascmhl.Chain qualified as Chain
 import Ascmhl.Creator qualified as Creator
@@ -50,16 +45,10 @@ import Ascmhl.RelPath qualified as RelPath
 import Data.Map.Strict qualified as Map
 import Data.Time (UTCTime (..), addUTCTime, fromGregorian, secondsToDiffTime)
 import Data.Vector qualified as V
-import MediaCopy.Plugin.AuthorSlot qualified as AuthorSlot
-import MediaCopy.Plugin.AuthorSlot qualified as Plugin (AuthorSlot)
-import MediaCopy.Plugin.Capability qualified as Capability
-import MediaCopy.Plugin.Field qualified as Field
 import System.OsPath (unsafeEncodeUtf, (</>))
 
-import MediaCopy.Domain.Contributions qualified as Contributions
 import MediaCopy.Domain.Destination (Destination)
 import MediaCopy.Domain.Destination qualified as Destination
-import MediaCopy.Domain.FieldView qualified as FieldView
 import MediaCopy.Domain.FileSize (FileSize)
 import MediaCopy.Domain.Job (Job)
 import MediaCopy.Domain.Job qualified as Job
@@ -70,17 +59,7 @@ import MediaCopy.Domain.Offload (Offload)
 import MediaCopy.Domain.Offload qualified as Offload
 import MediaCopy.Domain.Part qualified as Part
 import MediaCopy.Domain.Plan (Plan)
-import MediaCopy.Domain.Plan qualified as Plan
-import MediaCopy.Domain.PluginCatalogue (PluginCatalogue)
-import MediaCopy.Domain.PluginCatalogue qualified as PluginCatalogue
-import MediaCopy.Domain.PluginFinding qualified as PluginFinding
-import MediaCopy.Domain.PluginPlan qualified as PluginPlan
-import MediaCopy.Domain.PluginRef (PluginRef)
-import MediaCopy.Domain.PluginRef qualified as PluginRef
-import MediaCopy.Domain.PluginReport (PluginReport)
-import MediaCopy.Domain.PluginReport qualified as PluginReport
 import MediaCopy.Domain.Preflight qualified as Preflight
-import MediaCopy.Domain.Severity qualified as Severity
 import MediaCopy.Domain.Tree (Tree)
 import MediaCopy.Domain.Tree qualified as Tree
 
@@ -137,7 +116,7 @@ sealJob :: OsPath -> Job
 sealJob folder = Job.SealMediaSource Job.Seal {folder}
 
 specFor :: JobId -> Job -> JobSpec
-specFor jid job = JobSpec.JobSpec {id = jid, job, createdAt = at, pluginFields = Map.empty}
+specFor jid job = JobSpec.JobSpec {id = jid, job, createdAt = at}
 
 recordedHashes :: Map RelPath Hash
 recordedHashes = Map.fromList (V.toList (V.map (\pair -> (fst pair, hashOf "4f9a1c3b2d7e8051")) mediaSourceFiles))
@@ -238,58 +217,6 @@ verifyPlan spec = Preflight.generation spec Preflight.RequireHistory verifyFacts
 
 sealPlan :: JobSpec -> Plan
 sealPlan spec = Preflight.generation spec Preflight.AllowFresh sealFacts
-
-credits :: PluginRef
-credits = PluginRef.PluginRef {id = "tech.floreal.credits", name = "Credits"}
-
-demoSlots :: Vector Plugin.AuthorSlot
-demoSlots = V.fromList [AuthorSlot.AuthorSlot "DIT" "Jane Doe" "jane@example.com" "", AuthorSlot.AuthorSlot "Camera operator" "" "" ""]
-
-pluginCatalogue :: PluginCatalogue
-pluginCatalogue =
-  PluginCatalogue.PluginCatalogue
-    { entries =
-        V.fromList
-          [ PluginCatalogue.Entry
-              { plugin = credits
-              , version = "1.0.0"
-              , description = "Puts the names of the crew into each manifest that a job writes."
-              , folder = "/home/you/.local/share/mediacopy3000/plugins/tech.floreal.credits"
-              , enabled = True
-              , trace = False
-              , capabilities = V.singleton (PluginCatalogue.CapabilityView Capability.ManifestWrite PluginCatalogue.Granted)
-              , settings = V.singleton (FieldView.FieldView "authors" "Authors" Field.AuthorsField True (FieldView.AuthorList demoSlots))
-              , jobFields = FieldView.authorFields "authors" demoSlots
-              , active = True
-              , problem = Nothing
-              }
-          ]
-    , rejected = V.singleton ("/home/you/.local/share/mediacopy3000/plugins/old-tool", "plugin.json needs plug-in API 2, and this MediaCopy 3000 speaks API 1")
-    , problem = Nothing
-    }
-
-pluginSpec :: JobId -> Job -> JobSpec
-pluginSpec jid job = JobSpec.JobSpec {id = jid, job, createdAt = at, pluginFields = Map.singleton credits.id (Map.singleton "authors.1.name" "Sam Roe")}
-
-pluginPlan :: JobSpec -> Plan
-pluginPlan spec =
-  Plan.withPlugins
-    PluginPlan.PluginPlan
-      { active = V.singleton credits
-      , findings = V.empty
-      , contributions =
-          Contributions.Contributions
-            { authors = V.fromList [Author.Author "Jane Doe" (Just "jane@example.com") Nothing (Just "DIT"), Author.Author "Sam Roe" Nothing Nothing (Just "Camera operator")]
-            , fileMetadata = Map.empty
-            , manifestMetadata = Nothing
-            , contributors = V.singleton credits
-            }
-      }
-    (readyPlan spec)
-
-pluginReports :: List PluginReport
-pluginReports =
-  [PluginReport.Warned PluginFinding.PluginFinding {plugin = credits, severity = Severity.Warning, about = PluginFinding.Faulted (PluginFinding.Unavailable "contribute timed out after 30 s")}]
 
 offloadOf :: Job -> Offload
 offloadOf = \case

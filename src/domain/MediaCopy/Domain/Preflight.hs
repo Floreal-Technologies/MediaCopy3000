@@ -46,7 +46,6 @@ import MediaCopy.Domain.PlanStep (PlanStep)
 import MediaCopy.Domain.PlanStep qualified as PlanStep
 import MediaCopy.Domain.PlannedGeneration (PlannedGeneration)
 import MediaCopy.Domain.PlannedGeneration qualified as PlannedGeneration
-import MediaCopy.Domain.PluginPlan qualified as PluginPlan
 import MediaCopy.Domain.Severity qualified as Severity
 import MediaCopy.Domain.Target qualified as Target
 import MediaCopy.Domain.Tree (Tree)
@@ -112,7 +111,6 @@ offload spec job facts =
     , findings
     , sealPass = sealing
     , highestGeneration = Chain.highestGeneration src.chain
-    , plugins = PluginPlan.empty
     }
   where
     source = job.source
@@ -237,7 +235,6 @@ generation spec rule facts =
     , findings = generationFindings rule folder facts chain formatResult
     , sealPass = Nothing
     , highestGeneration = Chain.highestGeneration chain
-    , plugins = PluginPlan.empty
     }
   where
     folder = Job.root spec.job

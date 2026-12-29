@@ -22,7 +22,6 @@ jobs:
           version: 1.8.4.2
       - run: cabal-gild mediacopy3000.cabal --mode check
       - run: cabal-gild ascmhl/ascmhl.cabal --mode check
-      - run: cabal-gild plugin-protocol/plugin-protocol.cabal --mode check
   hlint:
     runs-on: ubuntu-26.04
     steps:
@@ -36,5 +35,5 @@ jobs:
       - name: 'Run HLint'
         uses: haskell-actions/hlint-run@v2
         with:
-          path: '["app/", "bench/", "src/", "ascmhl/", "plugin-protocol/", "tests/", "tests-conformance/"]'
+          path: '["app/", "bench/", "src/", "ascmhl/", "tests/", "tests-conformance/"]'
           fail-on: warning

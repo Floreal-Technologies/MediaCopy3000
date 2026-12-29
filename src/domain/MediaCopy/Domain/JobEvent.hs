@@ -15,7 +15,6 @@ import MediaCopy.Domain.FileSize (FileSize)
 import MediaCopy.Domain.FileStatus (FileStatus)
 import MediaCopy.Domain.JobResult (JobResult)
 import MediaCopy.Domain.JobResult qualified as JobResult
-import MediaCopy.Domain.PluginReport (PluginReport)
 import MediaCopy.Domain.Prose qualified as Prose
 
 data PlannedWork = PlannedWork
@@ -34,7 +33,6 @@ data JobEvent
   | LogOpened OsPath
   | Finished JobResult
   | Failed Text
-  | PluginReported PluginReport
   deriving stock (Eq, Show)
 
 instance Display JobEvent where
@@ -54,7 +52,6 @@ instance Display JobEvent where
     Finished JobResult.AllOk -> "finished, all ok"
     Finished (JobResult.WithFailures n) -> "finished, " <> displayBuilder (Prose.plural "failure" n)
     Failed message -> "failed – " <> displayBuilder message
-    PluginReported report -> displayBuilder report
 
 isTerminal :: JobEvent -> Bool
 isTerminal = \case

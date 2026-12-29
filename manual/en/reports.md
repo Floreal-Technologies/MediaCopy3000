@@ -63,29 +63,6 @@ MISSING Sidecar/A001C001.wav
 
 A verify job or a seal job also gets a `History:` section, with one line for each generation.
 
-## Plug-ins in the report
-
-A job with [plug-ins](plugins.md) adds lines to the `Plan` block:
-
-```
-  plug-in: Credits (tech.floreal.credits)
-  author: Jane Doe (DIT) <jane@example.com>
-  author: Sam Roe (Camera operator)
-```
-
-It also gets a `Plug-ins:` section, with one line for each event:
-
-```
-Plug-ins:
-WARNING  Credits: plug-in unavailable – contribute timed out after 30 s
-```
-
-| Line | What it is |
-|---|---|
-| `WARNING` | A plug-in failed during the job, or gave a warning about a file. |
-| `NOT INSPECTED` | The files that a plug-in with `files.inspect` did not inspect, after it failed twice. |
-| `NOTE` | A note of a plug-in about one file. |
-
 ## Why the plan is in there
 
 The `Plan` block is the part that makes the report an audit trail. It shows what the application

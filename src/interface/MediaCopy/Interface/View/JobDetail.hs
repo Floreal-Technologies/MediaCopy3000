@@ -1,6 +1,5 @@
 module MediaCopy.Interface.View.JobDetail
-  ( pluginStatusRows
-  , historyRows
+  ( historyRows
   , DetailView (..)
   , detailView
   , historyFor
@@ -24,23 +23,10 @@ import MediaCopy.Domain.JobSpec qualified as JobSpec
 import MediaCopy.Domain.JobState (JobState)
 import MediaCopy.Domain.JobState qualified as JobState
 import MediaCopy.Domain.Offload qualified as Offload
-import MediaCopy.Domain.PluginRef qualified as PluginRef
-import MediaCopy.Domain.PluginState (PluginState)
-import MediaCopy.Domain.PluginState qualified as PluginState
 import MediaCopy.Domain.Prose qualified as Prose
 import MediaCopy.Interface.Translation (Wording)
 import MediaCopy.Interface.View.Row
 import MediaCopy.Interface.Wording
-
-pluginStatusRows :: Wording -> PluginState -> Vector RowView
-pluginStatusRows wording st =
-  inspecting <> warnings <> skipped
-  where
-    inspecting
-      | st.inspectionsLeft > 0 = V.singleton (rowView ("Inspecting: " <> Prose.plural "file" st.inspectionsLeft <> " left") "")
-      | otherwise = V.empty
-    warnings = V.map (\finding -> let (title, detail) = pluginFindingTexts wording finding in (rowView title detail) {tone = Just Warn}) st.warnings
-    skipped = V.fromList (map (\(ref, left) -> (rowView (ref.name <> ": " <> Prose.plural "file" left <> " not inspected") "") {tone = Just Warn}) (Map.toList st.notInspected))
 
 historyRows :: Wording -> History -> (Text, Vector RowView)
 historyRows wording history =

@@ -80,7 +80,7 @@ data Settled = Settled
   , closed :: Bool
   -- ^ The window was destroyed.
   , chrome :: List Text
-  -- ^ The 'showChrome' and 'showFolder' calls, in order.
+  -- ^ The 'showChrome' calls, in order.
   , models :: List Model
   -- ^ Every model the loop rendered, in order.
   , violations :: List Text
@@ -170,7 +170,6 @@ testShell harness =
     , openDialog = \_ answer -> picked harness answer
     , destroyWindow = writeIORef harness.closedRef True
     , showChrome = \chrome -> modifyIORef' harness.chromeRef (T.show chrome :)
-    , showFolder = \folder -> modifyIORef' harness.chromeRef (("ShowFolder " <> folder) :)
     , notify = \notif -> modifyIORef' harness.notificationsRef (notif :)
     }
 

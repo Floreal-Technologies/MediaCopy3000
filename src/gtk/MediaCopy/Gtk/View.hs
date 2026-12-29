@@ -84,7 +84,7 @@ buildWidgets app applyTheme wording dispatch postUi = do
         paintPalette (paletteView current.wording (commandEnabled current) current.palette)
         renderCell toastCell current.toast
       present = \case
-        ShowPreferences page -> preferences.showPage page
+        ShowPreferences -> preferences.present
         ShowAbout -> presentAbout window
         ShowShortcuts -> actions.showShortcuts
   pure Widgets {window, render, present}
@@ -139,7 +139,7 @@ newContentStack actions detail = do
 newEmptyPage :: Actions -> IO Gtk.Grid
 newEmptyPage actions = do
   grid <- new Gtk.Grid [#halign := Gtk.AlignCenter, #valign := Gtk.AlignCenter, #columnSpacing := 24, #rowSpacing := 6]
-  forM_ (zip [0 ..] [Command.NewOffload, Command.VerifyFolder, Command.SealMedia, Command.Preferences, Command.Plugins]) $ \(row, command) -> do
+  forM_ (zip [0 ..] [Command.NewOffload, Command.VerifyFolder, Command.SealMedia, Command.Preferences]) $ \(row, command) -> do
     button <- actions.button command ["flat"]
     set button [#halign := Gtk.AlignEnd]
     keys <- newKeyCaps (fromMaybe "" (listToMaybe (commandSpec command).accels))

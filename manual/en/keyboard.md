@@ -27,7 +27,6 @@ last. Both stop at the ends of the list.
 | Key | What it does |
 |---|---|
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | `Preferences` |
-| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> | `Plug-ins` |
 | <kbd>Ctrl</kbd>+<kbd>K</kbd> | `Command Palette…` |
 | <kbd>Ctrl</kbd>+<kbd>?</kbd> | `Keyboard Shortcuts` |
 | <kbd>Ctrl</kbd>+<kbd>W</kbd> | `Close Window` |

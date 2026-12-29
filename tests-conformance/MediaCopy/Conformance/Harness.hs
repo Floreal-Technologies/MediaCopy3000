@@ -12,7 +12,6 @@ module MediaCopy.Conformance.Harness
 
 import Ascmhl.History (History)
 import Data.ByteString qualified as BS
-import Data.Map.Strict qualified as Map
 import Data.Time (UTCTime (..), fromGregorian)
 import Floreal.Commons.Log (withStderrLogger)
 import System.Directory (createDirectoryIfMissing, listDirectory)
@@ -30,7 +29,6 @@ import MediaCopy.Domain.Offload qualified as Offload
 import MediaCopy.Effects.AppStack (AppStack)
 import MediaCopy.Effects.AppStack qualified as AppStack
 import MediaCopy.Effects.Emit qualified as Emit
-import MediaCopy.Effects.Plugins qualified as Plugins
 import MediaCopy.Engine qualified as Engine
 import MediaCopy.Engine.Planner qualified as Planner
 import MediaCopy.Mhl.Store qualified as Store
@@ -50,7 +48,7 @@ osPathOf p = case encodeUtf p of
 
 runEngineIO :: JobSpec -> IO (Vector JobEvent)
 runEngineIO spec =
-  (Planner.plan spec >>= Plugins.runNone . Engine.execute "localhost")
+  (Planner.plan spec >>= Engine.execute "localhost")
     & Emit.runCollect
     & runLogged
     & fmap snd
@@ -70,13 +68,12 @@ offloadSpecWith sealFirst source parent = do
       { id = JobId.JobId 1
       , job = Job.Offload Offload.Offload {source = src, destinations = dst :| [], sealFirst, existingCopy = Nothing}
       , createdAt = epoch
-      , pluginFields = Map.empty
       }
 
 verifySpec :: FilePath -> IO JobSpec
 verifySpec folder = do
   f <- osPathOf folder
-  pure JobSpec.JobSpec {id = JobId.JobId 1, job = Job.VerifyFolder Job.Verify {folder = f}, createdAt = epoch, pluginFields = Map.empty}
+  pure JobSpec.JobSpec {id = JobId.JobId 1, job = Job.VerifyFolder Job.Verify {folder = f}, createdAt = epoch}
 
 epoch :: UTCTime
 epoch = UTCTime (fromGregorian 1970 1 1) 0

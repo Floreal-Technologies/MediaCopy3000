@@ -26,7 +26,6 @@ gtkShell widgets post =
     , openDialog = openDialog widgets.window post
     , destroyWindow = Gtk.windowDestroy widgets.window
     , showChrome = widgets.present
-    , showFolder = showFolder widgets.window post
     , notify = notify widgets.window
     }
 
@@ -39,21 +38,10 @@ openDialog window post kind toMessage = do
       set dialog [#title := "Choose a Folder"]
       Gtk.fileDialogSelectFolder dialog (Just window) (Nothing @Gio.Cancellable) $ Just $ \_source result ->
         picked (Gtk.fileDialogSelectFolderFinish dialog result)
-    PickFile -> do
-      set dialog [#title := "Choose a File"]
-      Gtk.fileDialogOpen dialog (Just window) (Nothing @Gio.Cancellable) $ Just $ \_source result ->
-        picked (Gtk.fileDialogOpenFinish dialog result)
     SaveAs title suggested -> do
       set dialog [#title := title, #initialName := suggested]
       Gtk.fileDialogSave dialog (Just window) (Nothing @Gio.Cancellable) $ Just $ \_source result ->
         picked (Gtk.fileDialogSaveFinish dialog result)
-
-showFolder :: Adw.ApplicationWindow -> (Message -> IO ()) -> Text -> IO ()
-showFolder window post folder = do
-  file <- Gio.fileNewForPath (T.unpack folder)
-  launcher <- Gtk.fileLauncherNew (Just file)
-  Gtk.fileLauncherLaunch launcher (Just window) (Nothing @Gio.Cancellable) $ Just $ \_source result ->
-    toasting post (Gtk.fileLauncherLaunchFinish launcher result)
 
 notify :: Adw.ApplicationWindow -> Notification -> IO ()
 notify window notification = do

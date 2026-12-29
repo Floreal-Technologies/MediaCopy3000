@@ -19,9 +19,6 @@ import MediaCopy.Domain.FileStatus qualified as FileStatus
 import MediaCopy.Domain.Job qualified as Job
 import MediaCopy.Domain.JobResult qualified as JobResult
 import MediaCopy.Domain.JobState qualified as JobState
-import MediaCopy.Domain.PluginFinding qualified as PluginFinding
-import MediaCopy.Domain.PluginRef qualified as PluginRef
-import MediaCopy.Domain.Severity qualified as Severity
 import MediaCopy.Interface.Command
 import MediaCopy.Interface.Theme
 import MediaCopy.Interface.Translation
@@ -51,9 +48,6 @@ expectedWording wording =
     <> map (processKindText wording) [minBound ..]
     <> map (targetStateText wording) [minBound ..]
     <> map (findingText wording) [minBound ..]
-    <> map (pluginFaultText wording) [PluginFinding.Unavailable "timed out", PluginFinding.FieldMissing "camera", PluginFinding.BadOutput "not JSON"]
-    <> [pluginToastText wording "A001" PluginFinding.PluginFinding {plugin = PluginRef.PluginRef {id = "tech.floreal.probe", name = "Probe"}, severity = Severity.Warning, about = PluginFinding.Faulted (PluginFinding.BadOutput "x")}]
-    <> [fst (pluginFindingTexts wording PluginFinding.PluginFinding {plugin = PluginRef.PluginRef {id = "tech.floreal.probe", name = "Probe"}, severity = Severity.Warning, about = PluginFinding.Said PluginFinding.Says {key = "k", title = "t", detail = "d"}})]
     <> map (displayBase wording) [minBound ..]
     <> map (displayAccent wording) (Nothing : map Just [minBound ..])
     <> map (commandLabel wording) commands

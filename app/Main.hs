@@ -2,15 +2,12 @@
 
 module Main (main) where
 
-import Ascmhl.OsPath qualified as OsPath
 import Control.Exception (displayException)
-import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Effectful.Exception (try)
 import Effectful.Time (currentTime)
 import Floreal.Commons.Environment (getArgs, lookupEnv)
 import Floreal.Commons.Log (withStderrLogger)
-import MediaCopy.Plugin.Manifest qualified as Manifest
 import Options.Applicative
 import System.Exit (ExitCode (..), die, exitWith)
 import System.OsPath (encodeUtf)
@@ -22,7 +19,6 @@ import MediaCopy.Domain.Job qualified as Job
 import MediaCopy.Domain.JobId qualified as JobId
 import MediaCopy.Domain.JobSpec qualified as JobSpec
 import MediaCopy.Domain.Offload qualified as Offload
-import MediaCopy.Domain.Plan (Plan)
 import MediaCopy.Domain.Plan qualified as Plan
 import MediaCopy.Effects.AppStack (AppStack)
 import MediaCopy.Effects.AppStack qualified as AppStack
@@ -30,10 +26,6 @@ import MediaCopy.Effects.Console qualified as Console
 import MediaCopy.Engine.Planner qualified as Planner
 import MediaCopy.Gtk.Runtime qualified as Runtime
 import MediaCopy.Gtk.Screenshot (Startup (..))
-import MediaCopy.Plugin.Discovery qualified as Discovery
-import MediaCopy.Plugin.Installed qualified as Installed
-import MediaCopy.Plugin.Session qualified as Session
-import MediaCopy.Plugin.Setup qualified as Setup
 import MediaCopy.Report (renderPlanText)
 
 type Outcome = Either String ExitCode
@@ -86,18 +78,13 @@ parseAndRun args =
 
 data Command
   = ListScenes
-  | PlanOnly Job PluginOptions
+  | PlanOnly Job
   | Gui
-
-data PluginOptions = PluginOptions
-  { enabled :: Bool
-  , fields :: Map Text (Map Text Text)
-  }
 
 run :: Command -> Eff AppStack Outcome
 run = \case
   ListScenes -> forM_ sceneNames (Console.writeLine Console.Stdout) >> pure (Right ExitSuccess)
-  PlanOnly job options -> planCommand job options
+  PlanOnly job -> planCommand job
   Gui -> do
     Console.writeLine Console.Stdout banner
     startup >>= \case
@@ -118,26 +105,10 @@ commandParser =
 planParser :: Parser Command
 planParser =
   hsubparser
-    ( command "offload" (info (PlanOnly <$> offloadParser <*> pluginOptions) (progDesc "Plan an offload of SOURCE into every DEST"))
-        <> command "verify" (info ((folderArg <&> Job.Verify <&> Job.VerifyFolder <&> PlanOnly) <*> pluginOptions) (progDesc "Plan a verify of FOLDER against its history"))
-        <> command "seal" (info ((folderArg <&> Job.Seal <&> Job.SealMediaSource <&> PlanOnly) <*> pluginOptions) (progDesc "Plan a seal of FOLDER"))
+    ( command "offload" (info (PlanOnly <$> offloadParser) (progDesc "Plan an offload of SOURCE into every DEST"))
+        <> command "verify" (info (folderArg <&> Job.Verify <&> Job.VerifyFolder <&> PlanOnly) (progDesc "Plan a verify of FOLDER against its history"))
+        <> command "seal" (info (folderArg <&> Job.Seal <&> Job.SealMediaSource <&> PlanOnly) (progDesc "Plan a seal of FOLDER"))
     )
-
-pluginOptions :: Parser PluginOptions
-pluginOptions =
-  PluginOptions
-    <$> (not <$> switch (long "no-plugins" <> help "Start no plug-in"))
-    <*> (foldr addField Map.empty <$> many (option fieldReader (long "plugin-field" <> metavar "ID:KEY=VALUE" <> help "Give the job field KEY of the plug-in ID")))
-  where
-    addField (pluginId, key, given) = Map.insertWith Map.union pluginId (Map.singleton key given)
-
-fieldReader :: ReadM (Text, Text, Text)
-fieldReader = eitherReader $ \raw ->
-  let (pluginId, rest) = T.breakOn ":" (T.pack raw)
-      (key, given) = T.breakOn "=" (T.drop 1 rest)
-  in if T.null pluginId || T.null rest || T.null key || T.null given
-       then Left ("not ID:KEY=VALUE: " <> raw)
-       else Right (pluginId, key, T.drop 1 given)
 
 offloadParser :: Parser Job
 offloadParser =
@@ -160,33 +131,17 @@ folderArg = argument pathReader (metavar "FOLDER")
 pathReader :: ReadM OsPath
 pathReader = eitherReader (\raw -> maybe (Left ("not a usable path: " <> raw)) Right (encodeUtf raw))
 
-planCommand :: Job -> PluginOptions -> Eff AppStack Outcome
-planCommand job options = do
+planCommand :: Job -> Eff AppStack Outcome
+planCommand job = do
   Console.useUtf8
   now <- currentTime
-  let spec = JobSpec.JobSpec {id = JobId.JobId 1, job, createdAt = now, pluginFields = options.fields}
-  attempt <- try @SomeException $ do
-    plan <- Planner.plan spec
-    if options.enabled then withPlugins plan else pure plan
+  let spec = JobSpec.JobSpec {id = JobId.JobId 1, job, createdAt = now}
+  attempt <- try @SomeException (Planner.plan spec)
   case attempt of
     Left err -> Console.writeLine Console.Stderr (T.pack (displayException err)) >> pure (Right (ExitFailure 2))
     Right plan -> do
       Console.writeText Console.Stdout (renderPlanText spec plan)
       pure (Right (if Plan.blocked plan then ExitFailure 1 else ExitSuccess))
-
-withPlugins :: Plan -> Eff AppStack Plan
-withPlugins plan = do
-  setup <- Setup.load
-  forM_ setup.grantsProblem (Console.writeLine Console.Stderr)
-  forM_ setup.rejected (\rejected -> Console.writeLine Console.Stderr ("plug-in folder " <> OsPath.toText rejected.folder <> " " <> rejected.reason))
-  forM_ setup.inactive (\inactive -> Console.writeLine Console.Stderr ("plug-in " <> inactive.installed.manifest.name <> " " <> inactive.reason))
-  Session.inspectPlan
-    Session.Config
-      { plugins = setup.ready
-      , locale = "en"
-      , report = Console.writeLine Console.Stderr . display
-      }
-    plan
 
 startup :: Eff AppStack (Either String (Maybe Startup))
 startup =

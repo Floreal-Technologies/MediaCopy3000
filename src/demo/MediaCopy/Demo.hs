@@ -51,9 +51,6 @@ scenes =
   , tweak (\frame -> frame {expand = True}) (still "verify-history" verifyMessages)
   , still "seal-finished" sealMessages
   , tweak (\frame -> frame {action = Just Command.Preferences}) (still "preferences" finishedMessages)
-  , tweak (\frame -> frame {action = Just Command.Plugins}) (still "plugins" [CatalogueLoaded pluginCatalogue])
-  , tweak (\frame -> frame {scroll = True}) (still "plan-plugins" pluginPlanMessages)
-  , still "job-plugins" pluginJobMessages
   , still "close-confirm" (runningMessages <> [EngineEvent first (JobEvent.Progress 8_640_000_000), Ui RequestClose])
   , still "command-palette" (finishedMessages <> [Ui (RunCommand Command.CommandPalette), Ui (SetPaletteQuery "job")])
   , tweak (\frame -> frame {action = Just Command.About}) (still "about" [])
@@ -86,32 +83,6 @@ approved jid job toPlan =
   [RequestPlan job, PlanComputed spec (Right (toPlan spec)), Ui ConfirmPlan]
   where
     spec = specFor jid job
-
-pluginPlanMessages :: List Message
-pluginPlanMessages =
-  [ CatalogueLoaded pluginCatalogue
-  , RequestPlan (offloadJob Offload.UseHistory)
-  , Ui (SetJobField "tech.floreal.credits" "authors.1.name" "Sam Roe")
-  , PlanComputed spec (Right (pluginPlan spec))
-  ]
-  where
-    spec = pluginSpec first (offloadJob Offload.UseHistory)
-
-pluginJobMessages :: List Message
-pluginJobMessages =
-  [ CatalogueLoaded pluginCatalogue
-  , RequestPlan (offloadJob Offload.UseHistory)
-  , Ui (SetJobField "tech.floreal.credits" "authors.1.name" "Sam Roe")
-  , PlanComputed spec (Right (pluginPlan spec))
-  , Ui ConfirmPlan
-  , EngineEvent first (JobEvent.Planned (JobEvent.PlannedWork mediaSourceFiles totalBytes))
-  , EngineEvent first (JobEvent.Progress totalBytes)
-  ]
-    <> map (\index -> statusOf index (FileStatus.Done FileOutcome.Ok)) [0 .. V.length mediaSourceFiles - 1]
-    <> map (EngineEvent first . JobEvent.PluginReported) pluginReports
-    <> [EngineEvent first (JobEvent.Finished JobResult.AllOk), Ui DismissToast]
-  where
-    spec = pluginSpec first (offloadJob Offload.UseHistory)
 
 offloadDialogMessages :: List Message
 offloadDialogMessages =

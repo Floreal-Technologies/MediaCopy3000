@@ -11,14 +11,13 @@ import GI.Gtk qualified as Gtk
 
 import MediaCopy.Gtk.Widgets.Common (nameAccessible)
 import MediaCopy.Gtk.Widgets.Lists (choiceRow, relabelingChoiceRow)
-import MediaCopy.Gtk.Widgets.PluginsPage (PluginsPage (..), newPluginsPage)
 import MediaCopy.Interface.Theme
 import MediaCopy.Interface.Translation
-import MediaCopy.Model (Model (..), PreferencesPage (..), UiMessage (..))
+import MediaCopy.Model (Model (..), UiMessage (..))
 
 data Preferences = Preferences
   { render :: Model -> IO ()
-  , showPage :: PreferencesPage -> IO ()
+  , present :: IO ()
   }
 
 newPreferences
@@ -39,23 +38,13 @@ newPreferences window wording dispatch = do
   Adw.preferencesGroupAdd group rows.accentRow
   Adw.preferencesPageAdd page group
   Adw.preferencesDialogAdd dialog page
-  plugins <- newPluginsPage dialog dispatch
-  Adw.preferencesDialogAdd dialog plugins.page
   pure
     Preferences
       { render = \model -> do
           paintLanguage model.wording.language
           paintAppearance rows model.wording model.appearance
-          renderCell plugins.cell model.plugins
-      , showPage = \wanted -> do
-          Adw.preferencesDialogSetVisiblePageName dialog (pageName wanted)
-          Adw.dialogPresent dialog (Just window)
+      , present = Adw.dialogPresent dialog (Just window)
       }
-
-pageName :: PreferencesPage -> Text
-pageName = \case
-  GeneralPreferences -> "general"
-  PluginPreferences -> "plugins"
 
 data AppearanceRows = AppearanceRows
   { baseRow :: Adw.ComboRow

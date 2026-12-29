@@ -546,9 +546,6 @@ sealFirst = do
 data Expect = Blocks | OnlyWarns | NotRaised
   deriving stock (Show)
 
-data Raised = Code Finding.Code | PluginBlocker
-  deriving stock (Show)
-
 -- | The read-back of the copy gives another hash, and the bad copy stays. Each later verify
 -- records a @failed@ entry with the hash it computed. The second verify must still compare with
 -- the first hash, so the copy never passes.

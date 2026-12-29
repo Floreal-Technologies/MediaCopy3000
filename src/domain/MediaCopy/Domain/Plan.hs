@@ -5,7 +5,6 @@ module MediaCopy.Domain.Plan
   , RecordPass (..)
   , SealPass (..)
   , blocked
-  , withPlugins
   , blockers
   , equivalent
   , plannedGenerations
@@ -24,8 +23,6 @@ import MediaCopy.Domain.JobSpec (JobSpec)
 import MediaCopy.Domain.Offload qualified as Offload
 import MediaCopy.Domain.PlanStep (PlanStep)
 import MediaCopy.Domain.PlannedGeneration (PlannedGeneration)
-import MediaCopy.Domain.PluginPlan (PluginPlan)
-import MediaCopy.Domain.PluginPlan qualified as PluginPlan
 import MediaCopy.Domain.Prose qualified as Prose
 import MediaCopy.Domain.Severity qualified as Severity
 import MediaCopy.Domain.Target (Target)
@@ -72,18 +69,14 @@ data Plan = Plan
   , findings :: Vector Finding
   , sealPass :: Maybe SealPass
   , highestGeneration :: Int
-  , plugins :: PluginPlan
   }
   deriving stock (Eq, Show)
 
 blockers :: Plan -> Vector Finding
 blockers plan = V.filter (\finding -> finding.severity == Severity.Blocker) plan.findings
 
-withPlugins :: PluginPlan -> Plan -> Plan
-withPlugins pluginPlan plan = plan {plugins = pluginPlan}
-
 blocked :: Plan -> Bool
-blocked plan = not (V.null (blockers plan)) || not (V.null (PluginPlan.blockers plan.plugins))
+blocked plan = not (V.null (blockers plan))
 
 -- | When comparing two plans, reset the free space of the destinations because
 -- it does not matter in this case.

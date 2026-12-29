@@ -13,9 +13,7 @@ module MediaCopy.Effects.FileSystem
   , listHistory
   , writeTextAtomically
   , makeDirectories
-  , listDirectory
   , doesFileExist
-  , doesDirectoryExist
   , readBytes
   , appendBytes
   , writeBytes
@@ -67,9 +65,7 @@ data FileSystem :: Effect where
   ListHistory :: OsPath -> FileSystem m (Maybe (Vector OsPath))
   WriteTextAtomically :: OsPath -> Text -> FileSystem m ()
   MakeDirectories :: Vector OsPath -> FileSystem m ()
-  ListDirectory :: OsPath -> FileSystem m (Maybe (List OsPath))
   DoesFileExist :: OsPath -> FileSystem m Bool
-  DoesDirectoryExist :: OsPath -> FileSystem m Bool
   ReadBytes :: OsPath -> FileSystem m ByteString
   AppendBytes :: OsPath -> ByteString -> FileSystem m ()
   WriteBytes :: OsPath -> ByteString -> FileSystem m ()
@@ -109,14 +105,8 @@ writeTextAtomically p t = send (WriteTextAtomically p t)
 makeDirectories :: (FileSystem :> es) => Vector OsPath -> Eff es ()
 makeDirectories dirs = send (MakeDirectories dirs)
 
-listDirectory :: (FileSystem :> es) => OsPath -> Eff es (Maybe (List OsPath))
-listDirectory dir = send (ListDirectory dir)
-
 doesFileExist :: (FileSystem :> es) => OsPath -> Eff es Bool
 doesFileExist p = send (DoesFileExist p)
-
-doesDirectoryExist :: (FileSystem :> es) => OsPath -> Eff es Bool
-doesDirectoryExist p = send (DoesDirectoryExist p)
 
 readBytes :: (FileSystem :> es) => OsPath -> Eff es ByteString
 readBytes p = send (ReadBytes p)
@@ -147,9 +137,7 @@ runIO chunkSize =
     ListHistory folder -> liftIO (listHistoryIO folder)
     WriteTextAtomically p t -> liftIO (writeTextAtomicallyIO p t)
     MakeDirectories dirs -> liftIO (V.mapM_ (Dir.createDirectoryIfMissing True) dirs)
-    ListDirectory dir -> liftIO (try @IOException (Dir.listDirectory dir)) <&> either (const Nothing) (Just . sort)
     DoesFileExist p -> liftIO (Dir.doesFileExist p)
-    DoesDirectoryExist p -> liftIO (Dir.doesDirectoryExist p)
     ReadBytes p -> liftIO (FileIO.readFile' p)
     AppendBytes p bytes -> liftIO (FileIO.appendFile' p bytes)
     WriteBytes p bytes -> liftIO (FileIO.writeFile' p bytes)

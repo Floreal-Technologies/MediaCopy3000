@@ -112,14 +112,6 @@ dialog-save-report = Save Report
 notif-job-finished-title = { $label } finished.
 notif-job-failed-title = { $label } failed.
 
-## Plug-ins
-
-plugin-finding = { $plugin }: { $title }
-plugin-unavailable = plug-in unavailable
-plugin-field-missing = the field { $field } has no valid value
-plugin-bad-output = plug-in sent a bad answer
-toast-plugin = { $label }: { $message }
-
 ## Commands
 
 command-new-offload = New Offload…
@@ -132,7 +124,6 @@ command-clear-finished = Clear Finished
 command-next-job = Next Job
 command-previous-job = Previous Job
 command-preferences = Preferences
-command-plugins = Plug-ins
 command-keyboard-shortcuts = Keyboard Shortcuts
 command-about = About MediaCopy 3000
 command-close-window = Close Window

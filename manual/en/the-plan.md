@@ -66,33 +66,12 @@ A finding is something the plan learned that you must know. Blockers come first,
 
 The page [Findings](findings.md) lists every finding and what to do about each one.
 
-A [plug-in](plugins.md) can add findings too. The text of each one starts with the name of the
-plug-in.
-
-### Job Fields
-
-![A plan with a job field and data for the manifest](images/plan-plugins.png)
-
-This group shows the [job fields](plugins.md#job-fields) of each enabled plug-in. Each row has the
-name of the plug-in, then the name of the field. Type a value, then click the apply button. The
-sheet makes the plan again with the value. The group is not on the sheet when no plug-in asks for a
-job field.
-
-### Recorded in the Manifest
-
-This group shows what plug-ins add to each manifest that the job writes. It has one row for each
-author, and one row for the metadata with the names of the plug-ins that add it. The group is not
-on the sheet when no plug-in adds anything.
-
 ## When the plan cannot be made
 
 ![The Plan Could Not Be Made](images/plan-error.png)
 
 The sheet gives the reason it failed. A chain file that cannot be read is the usual cause. Nothing
 was changed on any disk.
-
-The plan also fails when a [plug-in](plugins.md) does not start, or stops while the plan is made.
-The sheet names the plug-in. Repair the plug-in, or set `enabled` to `false` in `plugins.json`.
 
 ## Start, or go back
 
