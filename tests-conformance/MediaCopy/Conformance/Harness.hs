@@ -19,7 +19,7 @@ import System.FilePath (takeDirectory, takeExtension, (</>))
 import System.IO.Temp (withSystemTempDirectory)
 import System.OsPath (encodeUtf)
 
-import MediaCopy.Domain.HistoryError (HistoryError)
+import MediaCopy.Domain.HistoryRead (HistoryRead)
 import MediaCopy.Domain.Job qualified as Job
 import MediaCopy.Domain.JobEvent (JobEvent)
 import MediaCopy.Domain.JobId qualified as JobId
@@ -90,7 +90,7 @@ mhlFilesIn folder = do
 chainFileIn :: FilePath -> FilePath
 chainFileIn folder = folder </> "ascmhl" </> "ascmhl_chain.xml"
 
-readHistoryIO :: FilePath -> IO (Either HistoryError (Maybe History))
+readHistoryIO :: FilePath -> IO (HistoryRead History)
 readHistoryIO folder = do
   f <- osPathOf folder
   Store.readHistory f

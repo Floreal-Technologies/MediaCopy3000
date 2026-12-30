@@ -32,6 +32,7 @@ import MediaCopy.Domain.FileOutcome qualified as FileOutcome
 import MediaCopy.Domain.FileSize (FileSize)
 import MediaCopy.Domain.FileStatus qualified as FileStatus
 import MediaCopy.Domain.Finding qualified as Finding
+import MediaCopy.Domain.HistoryRead qualified as HistoryRead
 import MediaCopy.Domain.Job qualified as Job
 import MediaCopy.Domain.JobEvent (JobEvent)
 import MediaCopy.Domain.JobEvent qualified as JobEvent
@@ -321,8 +322,9 @@ copyAfter plan copy sealTally = do
   forM_ copy.generations $ \planned -> do
     Emit.event JobEvent.ManifestWriting
     FileSystem.makeDirectories (V.map (RelPath.toOsPath planned.folder) planned.directories)
-    when (copy.carried > 0) $
-      void (Store.carryHistory copy.source planned.folder >>= PlanViolation.orThrow . first (PlanViolation.HistoryFaultAt copy.source))
+    when (copy.carried > 0) $ do
+      carried <- Store.carryHistory copy.source planned.folder
+      forM_ (HistoryRead.fault carried) (throwError . PlanViolation.HistoryFaultAt copy.source)
     Generation.write planned plan.ignorePatterns copied.entries
   pure (JobEvent.Finished (resultOf (sealTally.failedPaths <> copied.failedPaths)))
 
@@ -340,9 +342,9 @@ originsForCopy plan copy = do
     Just _ -> do
       recorded <-
         Store.resolveOriginals copy.source >>= \case
-          Left e -> throwError (PlanViolation.OriginalsUnresolved e)
-          Right Nothing -> throwError (PlanViolation.OriginalsMissingAfterSeal copy.source)
-          Right (Just (_, hs)) -> pure hs
+          HistoryRead.Unreadable e -> throwError (PlanViolation.OriginalsUnresolved e)
+          HistoryRead.NoHistory -> throwError (PlanViolation.OriginalsMissingAfterSeal copy.source)
+          HistoryRead.Recorded (_, hs) -> pure hs
       Emit.event (JobEvent.OriginalsResolved (Plan.originsDescription recorded) fmt)
       pure recorded
 

@@ -50,6 +50,7 @@ import System.OsPath (unsafeEncodeUtf, (</>))
 import MediaCopy.Domain.Destination (Destination)
 import MediaCopy.Domain.Destination qualified as Destination
 import MediaCopy.Domain.FileSize (FileSize)
+import MediaCopy.Domain.HistoryRead qualified as HistoryRead
 import MediaCopy.Domain.Job (Job)
 import MediaCopy.Domain.Job qualified as Job
 import MediaCopy.Domain.JobId (JobId)
@@ -144,7 +145,7 @@ destinationFacts :: Int64 -> Maybe Int64
 destinationFacts free = Just free
 
 targetFacts :: OsPath -> Maybe Int64 -> Maybe Tree -> Destination
-targetFacts root freeBytes existing = Destination.Destination {root, freeBytes, history = Right Nothing, existing}
+targetFacts root freeBytes existing = Destination.Destination {root, freeBytes, history = HistoryRead.NoHistory, existing}
 
 offloadFactsReady :: Preflight.OffloadFacts
 offloadFactsReady =
@@ -155,7 +156,7 @@ offloadFactsReady =
           [ targetFacts shuttle (destinationFacts 812_004_000_000) (Just Tree.Tree {files = V.empty, dirs = V.empty, writable = True})
           , targetFacts archive (destinationFacts 3_010_000_000_000) Nothing
           ]
-    , sourceHistory = Right (Just (sourceChain, recordedHashes))
+    , sourceHistory = HistoryRead.Recorded (sourceChain, recordedHashes)
     }
 
 offloadFactsBlocked :: Preflight.OffloadFacts
@@ -173,7 +174,7 @@ verifyFacts =
   Preflight.GenerationFacts
     { tree = Just mediaSourceTree
     , freeBytes = Just 812_004_000_000
-    , history = Right (Just (verifyChain, recordedHashes))
+    , history = HistoryRead.Recorded (verifyChain, recordedHashes)
     }
 
 sealFacts :: Preflight.GenerationFacts
@@ -181,7 +182,7 @@ sealFacts =
   Preflight.GenerationFacts
     { tree = Just mediaSourceTree
     , freeBytes = Just 24_000_000_000
-    , history = Right Nothing
+    , history = HistoryRead.NoHistory
     }
 
 offloadFactsPartial :: Preflight.OffloadFacts

@@ -1,6 +1,5 @@
 module MediaCopy.Domain.HistoryError
   ( HistoryError (..)
-  , readOr
   ) where
 
 import Ascmhl.OsPath qualified as OsPath
@@ -29,6 +28,3 @@ instance Display HistoryError where
     ManifestNotFound path -> displayBuilder (OsPath.toText path <> ": missing")
     ManifestNotParsed path detail -> displayBuilder (OsPath.toText path <> ": " <> detail)
     HistoryUnreadable path detail -> displayBuilder (OsPath.toText path <> ": " <> detail)
-
-readOr :: a -> Either HistoryError (Maybe a) -> a
-readOr empty = either (const empty) (fromMaybe empty)

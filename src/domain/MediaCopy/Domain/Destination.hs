@@ -23,8 +23,8 @@ import System.OsPath (takeFileName, (</>))
 import MediaCopy.Domain.FileSize (FileSize)
 import MediaCopy.Domain.Finding (Finding)
 import MediaCopy.Domain.Finding qualified as Finding
-import MediaCopy.Domain.HistoryError (HistoryError)
-import MediaCopy.Domain.HistoryError qualified as HistoryError
+import MediaCopy.Domain.HistoryRead (HistoryRead)
+import MediaCopy.Domain.HistoryRead qualified as HistoryRead
 import MediaCopy.Domain.Offload qualified as Offload
 import MediaCopy.Domain.Part qualified as Part
 import MediaCopy.Domain.PlanStep (PlanStep)
@@ -40,7 +40,7 @@ import MediaCopy.Domain.Tree qualified as Tree
 data Destination = Destination
   { root :: OsPath
   , freeBytes :: Maybe Int64
-  , history :: Either HistoryError (Maybe Chain)
+  , history :: HistoryRead Chain
   , existing :: Maybe Tree
   }
 
@@ -86,7 +86,7 @@ classify choice sourceFiles sourceDirs sourceByPath target = case target.existin
   Nothing -> plain Target.Absent
   Just tree ->
     let held = heldOf sourceFiles sourceDirs tree
-        destChain = HistoryError.readOr (Chain.Chain {entries = V.empty}) target.history
+        destChain = HistoryRead.readOr (Chain.Chain {entries = V.empty}) target.history
         hasParts = V.any (\entry -> entry & fst & Part.strip & isJust) tree.files
         empty = Map.null held.finals && isNothing held.firstForeign && not hasParts && V.null destChain.entries
         foreignFinding p = Finding.Finding {severity = Severity.Blocker, code = Finding.DestinationForeign, detail = display p}

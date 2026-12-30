@@ -34,7 +34,8 @@ import MediaCopy.Domain.Finding qualified as Finding
 import MediaCopy.Domain.HashFormat (FormatError)
 import MediaCopy.Domain.HashFormat qualified as HashFormat
 import MediaCopy.Domain.HistoryError (HistoryError)
-import MediaCopy.Domain.HistoryError qualified as HistoryError
+import MediaCopy.Domain.HistoryRead (HistoryRead)
+import MediaCopy.Domain.HistoryRead qualified as HistoryRead
 import MediaCopy.Domain.Job qualified as Job
 import MediaCopy.Domain.JobSpec (JobSpec)
 import MediaCopy.Domain.JobSpec qualified as JobSpec
@@ -56,13 +57,13 @@ data HistoryRule = RequireHistory | AllowFresh
 data OffloadFacts = OffloadFacts
   { sourceTree :: Maybe Tree
   , targets :: Vector Destination
-  , sourceHistory :: Either HistoryError (Maybe (Chain, Map RelPath Hash))
+  , sourceHistory :: HistoryRead (Chain, Map RelPath Hash)
   }
 
 data GenerationFacts = GenerationFacts
   { tree :: Maybe Tree
   , freeBytes :: Maybe Int64
-  , history :: Either HistoryError (Maybe (Chain, Map RelPath Hash))
+  , history :: HistoryRead (Chain, Map RelPath Hash)
   }
 
 data SourceRead = SourceRead
@@ -93,7 +94,7 @@ readSource facts =
   where
     files = maybe V.empty (.files) facts.sourceTree
     dirs = maybe V.empty (.dirs) facts.sourceTree
-    (chain, recorded) = HistoryError.readOr (Chain.Chain {entries = V.empty}, Map.empty) facts.sourceHistory
+    (chain, recorded) = HistoryRead.readOr (Chain.Chain {entries = V.empty}, Map.empty) facts.sourceHistory
 
 offload :: JobSpec -> Offload -> OffloadFacts -> Plan
 offload spec job facts =
@@ -130,7 +131,7 @@ offload spec job facts =
       [ Finding.onlyIf (not src.exists) Finding.Finding {severity = Severity.Blocker, code = Finding.SourceMissing, detail = OsPath.toText source}
       , Finding.onlyIf (src.exists && V.null src.files) Finding.Finding {severity = Severity.Warning, code = Finding.SourceEmpty, detail = OsPath.toText source}
       , sealReadOnlyWarning source sourceIsWritable job.sealFirst
-      , Finding.blockerFor Finding.historyCode facts.sourceHistory
+      , Finding.historyBlocker facts.sourceHistory
       , Finding.blockerFor Finding.formatCode formatResult
       , sealOverHistoryWarning sealing src.chain
       , targetFindings (V.length dests) steps classified
@@ -171,7 +172,9 @@ destGenerationsOf
   -> Vector (Either HistoryError PlannedGeneration)
 destGenerationsOf createdAt destDirs carried targets =
   V.map
-    (\target -> target.history <&> \_ -> generationNumbered createdAt Process.Transfer target.root destDirs (carried + 1))
+    ( \target ->
+        maybe (Right (generationNumbered createdAt Process.Transfer target.root destDirs (carried + 1))) Left (HistoryRead.fault target.history)
+    )
     targets
 
 copySteps :: Offload -> Vector (OsPath, Map RelPath FileSize) -> Maybe Plan.SealPass -> SourceRead -> Vector PlanStep
@@ -240,7 +243,7 @@ generation spec rule facts =
     folder = Job.root spec.job
     disk = maybe V.empty (.files) facts.tree
     dirs = maybe V.empty (.dirs) facts.tree
-    (chain, expected) = HistoryError.readOr (Chain.Chain {entries = V.empty}, Map.empty) facts.history
+    (chain, expected) = HistoryRead.readOr (Chain.Chain {entries = V.empty}, Map.empty) facts.history
     formatResult = HashFormat.settle expected (Set.fromList (V.toList (V.map fst disk)))
     steps = generationSteps expected disk
     sealed = not (V.null chain.entries)
@@ -251,12 +254,12 @@ generationFindings rule folder facts chain formatResult =
   , Finding.onlyIf ((facts.tree <&> (.writable)) == Just False) Finding.Finding {severity = Severity.Blocker, code = Finding.SourceReadOnly, detail = OsPath.toText folder}
   , case rule of
       RequireHistory
-        | exists && not sealed && isRight facts.history ->
+        | exists && not sealed && isNothing (HistoryRead.fault facts.history) ->
             [Finding.Finding {severity = Severity.Blocker, code = Finding.NoSeal, detail = OsPath.toText folder}]
       AllowFresh
         | sealed -> [sealedWarning chain]
       _ -> []
-  , Finding.blockerFor Finding.historyCode facts.history
+  , Finding.historyBlocker facts.history
   , Finding.blockerFor Finding.formatCode formatResult
   ]
     & concat

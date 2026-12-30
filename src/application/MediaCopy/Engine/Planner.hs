@@ -35,7 +35,7 @@ gatherTarget :: (FileSystem :> es) => OsPath -> OsPath -> Eff es Destination
 gatherTarget source parent = do
   let root = Destination.folderFor parent source
   free <- FileSystem.freeSpaceOf parent
-  history <- Store.historyHashes root <&> fmap (fmap fst)
+  history <- Store.historyHashes root <&> fmap fst
   existing <- FileSystem.walk root
   pure
     Destination.Destination

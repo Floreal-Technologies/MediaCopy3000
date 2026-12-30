@@ -26,6 +26,8 @@ import Effectful.Exception (displayException, trySync)
 
 import MediaCopy.Domain.HistoryError (HistoryError)
 import MediaCopy.Domain.HistoryError qualified as HistoryError
+import MediaCopy.Domain.HistoryRead (HistoryRead)
+import MediaCopy.Domain.HistoryRead qualified as HistoryRead
 import MediaCopy.Effects.FileSystem (FileSystem)
 import MediaCopy.Effects.FileSystem qualified as FileSystem
 import MediaCopy.Effects.Hasher (Hasher)
@@ -37,16 +39,16 @@ data LoadedHistory = LoadedHistory
   , chainFilePresent :: Bool
   }
 
-loadHistory :: (FileSystem :> es) => OsPath -> Eff es (Either HistoryError (Maybe LoadedHistory))
+loadHistory :: (FileSystem :> es) => OsPath -> Eff es (HistoryRead LoadedHistory)
 loadHistory folder =
   FileSystem.listHistory folder >>= \case
-    Nothing -> pure (Right Nothing)
+    Nothing -> pure HistoryRead.NoHistory
     Just names ->
       readChain folder names >>= \case
-        (_, Left e) -> pure (Left e)
+        (_, Left e) -> pure (HistoryRead.Unreadable e)
         (present, Right chain) ->
           loadManifests folder (Chain.inOrder chain)
-            <&> fmap (\ms -> Just LoadedHistory {chain, manifests = ms, chainFilePresent = present})
+            <&> \loaded -> fmap (\ms -> LoadedHistory {chain, manifests = ms, chainFilePresent = present}) (HistoryRead.fromEither loaded)
 
 loadManifests :: (FileSystem :> es) => OsPath -> List ChainEntry -> Eff es (Either HistoryError (Vector (Int, Manifest)))
 loadManifests folder entries = go [] entries
@@ -66,43 +68,43 @@ readChain folder names =
     Just txt -> (True, first (HistoryError.ChainNotParsed (Layout.chainFile folder)) (Chain.parse txt))
     Nothing -> (False, Right (Chain.fromListing (Layout.manifestNames names)))
 
-loadChain :: (FileSystem :> es) => OsPath -> Eff es (Either HistoryError (Maybe Chain))
+loadChain :: (FileSystem :> es) => OsPath -> Eff es (HistoryRead Chain)
 loadChain folder =
   FileSystem.listHistory folder >>= \case
-    Nothing -> pure (Right Nothing)
-    Just names -> readChain folder names <&> \pair -> fmap Just (snd pair)
+    Nothing -> pure HistoryRead.NoHistory
+    Just names -> readChain folder names <&> \pair -> HistoryRead.fromEither (snd pair)
 
-readHistory :: (FileSystem :> es) => OsPath -> Eff es (Either HistoryError (Maybe History))
+readHistory :: (FileSystem :> es) => OsPath -> Eff es (HistoryRead History)
 readHistory folder = do
   attempt <- trySync (loadHistory folder)
   pure $ case attempt of
-    Left e -> Left (HistoryError.HistoryUnreadable folder (T.pack (displayException e)))
-    Right result -> fmap (fmap (\loaded -> History.fromManifests loaded.manifests)) result
+    Left e -> HistoryRead.Unreadable (HistoryError.HistoryUnreadable folder (T.pack (displayException e)))
+    Right result -> result <&> \loaded -> History.fromManifests loaded.manifests
 
-historyHashes :: (FileSystem :> es) => OsPath -> Eff es (Either HistoryError (Maybe (Chain, Map RelPath Hash)))
+historyHashes :: (FileSystem :> es) => OsPath -> Eff es (HistoryRead (Chain, Map RelPath Hash))
 historyHashes folder =
-  loadHistory folder <&> fmap (fmap (\loaded -> (loaded.chain, hashesOf loaded)))
+  loadHistory folder <&> fmap (\loaded -> (loaded.chain, hashesOf loaded))
 
 hashesOf :: LoadedHistory -> Map RelPath Hash
 hashesOf loaded = Manifest.latestHashes (V.map snd loaded.manifests)
 
-resolveOriginals :: (FileSystem :> es) => OsPath -> Eff es (Either HistoryError (Maybe (Chain, Map RelPath Hash)))
+resolveOriginals :: (FileSystem :> es) => OsPath -> Eff es (HistoryRead (Chain, Map RelPath Hash))
 resolveOriginals source =
   loadHistory source <&> \case
-    Left e -> Left e
-    Right Nothing -> Right Nothing
-    Right (Just loaded)
+    HistoryRead.Unreadable e -> HistoryRead.Unreadable e
+    HistoryRead.NoHistory -> HistoryRead.NoHistory
+    HistoryRead.Recorded loaded
       | V.null loaded.chain.entries ->
-          if loaded.chainFilePresent then Left (HistoryError.ChainEmpty (Layout.chainFile source)) else Right Nothing
-      | otherwise -> Right (Just (loaded.chain, hashesOf loaded))
+          if loaded.chainFilePresent then HistoryRead.Unreadable (HistoryError.ChainEmpty (Layout.chainFile source)) else HistoryRead.NoHistory
+      | otherwise -> HistoryRead.Recorded (loaded.chain, hashesOf loaded)
 
-carryHistory :: (FileSystem :> es) => OsPath -> OsPath -> Eff es (Either HistoryError (Maybe (Vector OsPath)))
+carryHistory :: (FileSystem :> es) => OsPath -> OsPath -> Eff es (HistoryRead (Vector OsPath))
 carryHistory source dest =
   FileSystem.listHistory source >>= \case
-    Nothing -> pure (Right Nothing)
+    Nothing -> pure HistoryRead.NoHistory
     Just names -> do
       outcome <- V.foldM step (Right ()) names
-      pure (fmap (\_ -> Just names) outcome)
+      pure (HistoryRead.fromEither (outcome $> names))
   where
     step acc name = case acc of
       Left e -> pure (Left e)

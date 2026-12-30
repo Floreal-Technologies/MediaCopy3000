@@ -23,6 +23,7 @@ import Effectful.Log (logAttention_)
 import Floreal.Commons.Environment (getHostName)
 import Floreal.Commons.Exception (guarded)
 
+import MediaCopy.Domain.HistoryRead qualified as HistoryRead
 import MediaCopy.Domain.JobEvent qualified as JobEvent
 import MediaCopy.Domain.JobId (JobId)
 import MediaCopy.Domain.JobSpec (JobSpec)
@@ -224,9 +225,9 @@ loadHistory :: Runtime -> Wording -> JobId -> OsPath -> IO ()
 loadHistory runtime wording jobId folder = void $ counted runtime $ do
   loaded <- run runtime (Store.readHistory folder)
   case loaded of
-    Left e -> runtime.shell.post (ShowToast (display e))
-    Right Nothing -> runtime.shell.post (ShowToast (noHistoryText wording folder))
-    Right (Just hist) -> runtime.shell.post (HistoryLoaded jobId hist)
+    HistoryRead.Unreadable e -> runtime.shell.post (ShowToast (display e))
+    HistoryRead.NoHistory -> runtime.shell.post (ShowToast (noHistoryText wording folder))
+    HistoryRead.Recorded hist -> runtime.shell.post (HistoryLoaded jobId hist)
 
 planWorker :: Runtime -> JobSpec -> IO ()
 planWorker runtime spec = do

@@ -23,6 +23,7 @@ import Test.Tasty.HUnit
 import MediaCopy.Conformance.Ascmhl (Tools)
 import MediaCopy.Conformance.Ascmhl qualified as Ascmhl
 import MediaCopy.Conformance.Harness qualified as Harness
+import MediaCopy.Domain.HistoryRead qualified as HistoryRead
 import MediaCopy.Domain.JobEvent (JobEvent)
 import MediaCopy.Domain.JobEvent qualified as JobEvent
 import MediaCopy.Domain.JobResult qualified as JobResult
@@ -52,9 +53,9 @@ readsAndExtendsAReferenceHistory tools algo =
       Map.lookup (RelPath.RelPath (fst file)) (Manifest.latestHashes manifests) @?= Just ours
     assertBool "no directory entry was parsed" (hasDirEntry (RelPath.RelPath "Empty") manifests)
     Harness.readHistoryIO mediaSource >>= \case
-      Right (Just _) -> pure ()
-      Right Nothing -> assertFailure "readHistory found no history"
-      Left err -> assertFailure ("readHistory failed: " <> T.unpack (display err))
+      HistoryRead.Recorded _ -> pure ()
+      HistoryRead.NoHistory -> assertFailure "readHistory found no history"
+      HistoryRead.Unreadable err -> assertFailure ("readHistory failed: " <> T.unpack (display err))
     referenceC4 <- TIO.readFile (Harness.chainFileIn mediaSource) <&> firstC4Of
     assertBool "the reference chain carries no <c4>" (T.isPrefixOf "c4" referenceC4)
     events <- Harness.verifySpec mediaSource >>= Harness.runEngineIO

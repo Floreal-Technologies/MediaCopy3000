@@ -3,7 +3,7 @@ module MediaCopy.Domain.Finding
   , Code (..)
   , onlyIf
   , blockerFor
-  , historyCode
+  , historyBlocker
   , formatCode
   ) where
 
@@ -11,6 +11,8 @@ import MediaCopy.Domain.HashFormat (FormatError)
 import MediaCopy.Domain.HashFormat qualified as HashFormat
 import MediaCopy.Domain.HistoryError (HistoryError)
 import MediaCopy.Domain.HistoryError qualified as HistoryError
+import MediaCopy.Domain.HistoryRead (HistoryRead)
+import MediaCopy.Domain.HistoryRead qualified as HistoryRead
 import MediaCopy.Domain.Severity (Severity)
 import MediaCopy.Domain.Severity qualified as Severity
 
@@ -69,6 +71,9 @@ blockerFor :: (Display e) => (e -> Code) -> Either e a -> List Finding
 blockerFor codeOf = \case
   Left e -> [Finding {severity = Severity.Blocker, code = codeOf e, detail = display e}]
   Right _ -> []
+
+historyBlocker :: HistoryRead a -> List Finding
+historyBlocker found = blockerFor historyCode (maybe (Right ()) Left (HistoryRead.fault found))
 
 -- | >>> historyCode (HistoryError.ChainEmpty (unsafeEncodeUtf "ascmhl_chain.xml"))
 -- ChainNamesNoManifest

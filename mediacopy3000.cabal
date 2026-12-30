@@ -76,6 +76,7 @@ library domain
     MediaCopy.Domain.Finding
     MediaCopy.Domain.HashFormat
     MediaCopy.Domain.HistoryError
+    MediaCopy.Domain.HistoryRead
     MediaCopy.Domain.Job
     MediaCopy.Domain.JobEvent
     MediaCopy.Domain.JobId

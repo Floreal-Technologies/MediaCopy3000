@@ -23,12 +23,13 @@ import Ascmhl.RelPath qualified as RelPath
 import Data.Set qualified as Set
 import Data.Text.Encoding qualified as TE
 import Data.Vector qualified as V
-import Effectful.Error.Static (Error, runErrorNoCallStack)
+import Effectful.Error.Static (Error, runErrorNoCallStack, throwError)
 import Effectful.Reader.Static (Reader, ask)
 import System.OsPath (takeFileName)
 
 import MediaCopy.Domain.DirectoryHash (DirectoryHashError)
 import MediaCopy.Domain.DirectoryHash qualified as DirectoryHash
+import MediaCopy.Domain.HistoryRead qualified as HistoryRead
 import MediaCopy.Domain.JobEvent qualified as JobEvent
 import MediaCopy.Domain.PlannedGeneration (PlannedGeneration)
 import MediaCopy.Domain.PlannedGeneration qualified as PlannedGeneration
@@ -44,8 +45,11 @@ import MediaCopy.Mhl.Store qualified as Store
 
 require :: (FileSystem :> es, Error PlanViolation :> es) => OsPath -> Int -> Eff es Chain
 require folder number = do
-  found <- Store.loadChain folder >>= PlanViolation.orThrow . first (PlanViolation.HistoryFaultAt folder)
-  let chain = fromMaybe (Chain.Chain {entries = V.empty}) found
+  chain <-
+    Store.loadChain folder >>= \case
+      HistoryRead.Unreadable e -> throwError (PlanViolation.HistoryFaultAt folder e)
+      HistoryRead.NoHistory -> pure Chain.Chain {entries = V.empty}
+      HistoryRead.Recorded found -> pure found
   PlanViolation.orThrow (requireNextGeneration folder number chain)
   pure chain
 
