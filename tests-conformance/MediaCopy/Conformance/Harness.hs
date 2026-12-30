@@ -73,7 +73,7 @@ offloadSpecWith sealFirst source parent = do
 verifySpec :: FilePath -> IO JobSpec
 verifySpec folder = do
   f <- osPathOf folder
-  pure JobSpec.JobSpec {id = JobId.JobId 1, job = Job.VerifyFolder Job.Verify {folder = f}, createdAt = epoch}
+  pure JobSpec.JobSpec {id = JobId.JobId 1, job = Job.VerifyFolder f, createdAt = epoch}
 
 epoch :: UTCTime
 epoch = UTCTime (fromGregorian 1970 1 1) 0

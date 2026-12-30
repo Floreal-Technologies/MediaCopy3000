@@ -21,8 +21,8 @@ import MediaCopy.Mhl.Store qualified as Store
 plan :: (FileSystem :> es) => JobSpec -> Eff es Plan
 plan spec = case spec.job of
   Job.Offload oj -> gatherOffload oj <&> Preflight.offload spec oj
-  Job.VerifyFolder vj -> gatherGeneration vj.folder <&> Preflight.generation spec Preflight.RequireHistory
-  Job.SealMediaSource sj -> gatherGeneration sj.folder <&> Preflight.generation spec Preflight.AllowFresh
+  Job.VerifyFolder folder -> gatherGeneration folder <&> Preflight.generation spec Preflight.RequireHistory
+  Job.SealMediaSource folder -> gatherGeneration folder <&> Preflight.generation spec Preflight.AllowFresh
 
 gatherOffload :: (FileSystem :> es) => Offload -> Eff es Preflight.OffloadFacts
 gatherOffload job = do

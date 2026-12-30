@@ -1,8 +1,6 @@
 module MediaCopy.Domain.Job
   ( Job (..)
   , Kind (..)
-  , Verify (..)
-  , Seal (..)
   , kind
   , root
   , historyFolder
@@ -24,20 +22,10 @@ instance Display Kind where
     VerifyKind -> "verify"
     SealKind -> "seal"
 
-data Verify = Verify
-  { folder :: OsPath
-  }
-  deriving stock (Eq, Show)
-
-data Seal = Seal
-  { folder :: OsPath
-  }
-  deriving stock (Eq, Show)
-
 data Job
   = Offload Offload
-  | VerifyFolder Verify
-  | SealMediaSource Seal
+  | VerifyFolder OsPath
+  | SealMediaSource OsPath
   deriving stock (Eq, Show)
 
 kind :: Job -> Kind
@@ -49,14 +37,14 @@ kind = \case
 root :: Job -> OsPath
 root = \case
   Offload oj -> oj.source
-  VerifyFolder vj -> vj.folder
-  SealMediaSource sj -> sj.folder
+  VerifyFolder folder -> folder
+  SealMediaSource folder -> folder
 
 historyFolder :: Job -> Maybe OsPath
 historyFolder = \case
   Offload _ -> Nothing
-  VerifyFolder vj -> Just vj.folder
-  SealMediaSource sj -> Just sj.folder
+  VerifyFolder folder -> Just folder
+  SealMediaSource folder -> Just folder
 
 label :: Job -> Text
 label job = OsPath.toText (takeFileName (root job))

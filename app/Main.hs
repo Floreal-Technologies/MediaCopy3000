@@ -108,8 +108,8 @@ planParser :: Parser Command
 planParser =
   hsubparser
     ( command "offload" (info (PlanOnly <$> offloadParser) (progDesc "Plan an offload of SOURCE into every DEST"))
-        <> command "verify" (info (folderArg <&> Job.Verify <&> Job.VerifyFolder <&> PlanOnly) (progDesc "Plan a verify of FOLDER against its history"))
-        <> command "seal" (info (folderArg <&> Job.Seal <&> Job.SealMediaSource <&> PlanOnly) (progDesc "Plan a seal of FOLDER"))
+        <> command "verify" (info (folderArg <&> Job.VerifyFolder <&> PlanOnly) (progDesc "Plan a verify of FOLDER against its history"))
+        <> command "seal" (info (folderArg <&> Job.SealMediaSource <&> PlanOnly) (progDesc "Plan a seal of FOLDER"))
     )
 
 offloadParser :: Parser Job

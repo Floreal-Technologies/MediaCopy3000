@@ -167,8 +167,8 @@ dialogMessage :: DialogPurpose -> OsPath -> Message
 dialogMessage purpose path = case purpose of
   SourceFolder -> SourcePicked path
   DestinationFolder -> DestinationPicked path
-  VerifyTarget -> RequestPlan (Job.VerifyFolder Job.Verify {folder = path})
-  SealTarget -> RequestPlan (Job.SealMediaSource Job.Seal {folder = path})
+  VerifyTarget -> RequestPlan (Job.VerifyFolder path)
+  SealTarget -> RequestPlan (Job.SealMediaSource path)
   PlanFile plan -> PlanTargetPicked plan path
   ReportFile jobId -> ReportTargetPicked jobId path
 
@@ -469,7 +469,7 @@ confirmPlan plan model =
           , planPhase = Idle
           }
       refresh = case plan.spec.job of
-        Job.VerifyFolder vj -> [LoadHistory jid vj.folder]
+        Job.VerifyFolder folder -> [LoadHistory jid folder]
         _ -> []
   in if idle
        then

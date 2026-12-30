@@ -111,10 +111,10 @@ offloadFrom source sealFirst =
       }
 
 verifyJob :: OsPath -> Job
-verifyJob folder = Job.VerifyFolder Job.Verify {folder}
+verifyJob folder = Job.VerifyFolder folder
 
 sealJob :: OsPath -> Job
-sealJob folder = Job.SealMediaSource Job.Seal {folder}
+sealJob folder = Job.SealMediaSource folder
 
 specFor :: JobId -> Job -> JobSpec
 specFor jid job = JobSpec.JobSpec {id = jid, job, createdAt = at}
