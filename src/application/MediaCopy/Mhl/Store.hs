@@ -22,6 +22,7 @@ import Ascmhl.RelPath (RelPath)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Vector qualified as V
+import Effectful.Error.Static (runErrorNoCallStack, throwError)
 import Effectful.Exception (displayException, trySync)
 
 import MediaCopy.Domain.HistoryError (HistoryError)
@@ -51,16 +52,11 @@ loadHistory folder =
             <&> \loaded -> fmap (\ms -> LoadedHistory {chain, manifests = ms, chainFilePresent = present}) (HistoryRead.fromEither loaded)
 
 loadManifests :: (FileSystem :> es) => OsPath -> List ChainEntry -> Eff es (Either HistoryError (Vector (Int, Manifest)))
-loadManifests folder entries = go [] entries
-  where
-    go acc [] = pure (Right (V.fromList (reverse acc)))
-    go acc (entry : rest) = do
-      let path = Layout.manifestFile folder entry.path
-      FileSystem.readText path >>= \case
-        Nothing -> pure (Left (HistoryError.ManifestNotFound path))
-        Just txt -> case Manifest.parse txt of
-          Left e -> pure (Left (HistoryError.ManifestNotParsed path e))
-          Right m -> go ((entry.sequenceNr, m) : acc) rest
+loadManifests folder entries = runErrorNoCallStack $ fmap V.fromList $ forM entries $ \entry -> do
+  let path = Layout.manifestFile folder entry.path
+  txt <- FileSystem.readText path >>= maybe (throwError (HistoryError.ManifestNotFound path)) pure
+  manifest <- either (throwError . HistoryError.ManifestNotParsed path) pure (Manifest.parse txt)
+  pure (entry.sequenceNr, manifest)
 
 readChain :: (FileSystem :> es) => OsPath -> Vector OsPath -> Eff es (Bool, Either HistoryError Chain)
 readChain folder names =
@@ -98,22 +94,14 @@ resolveOriginals source =
           if loaded.chainFilePresent then HistoryRead.Unreadable (HistoryError.ChainEmpty (Layout.chainFile source)) else HistoryRead.NoHistory
       | otherwise -> HistoryRead.Recorded (loaded.chain, hashesOf loaded)
 
-carryHistory :: (FileSystem :> es) => OsPath -> OsPath -> Eff es (HistoryRead (Vector OsPath))
+carryHistory :: (FileSystem :> es) => OsPath -> OsPath -> Eff es (HistoryRead ())
 carryHistory source dest =
   FileSystem.listHistory source >>= \case
     Nothing -> pure HistoryRead.NoHistory
-    Just names -> do
-      outcome <- V.foldM step (Right ()) names
-      pure (HistoryRead.fromEither (outcome $> names))
-  where
-    step acc name = case acc of
-      Left e -> pure (Left e)
-      Right () -> carryOne name
-    carryOne name = do
+    Just names -> fmap HistoryRead.fromEither $ runErrorNoCallStack $ forM_ names $ \name -> do
       let from = Layout.inHistory source name
-      FileSystem.readText from >>= \case
-        Nothing -> pure (Left (HistoryError.HistoryUnreadable from "the history names a file that is gone"))
-        Just txt -> FileSystem.writeTextAtomically (Layout.inHistory dest name) txt <&> Right
+      txt <- FileSystem.readText from >>= maybe (throwError (HistoryError.HistoryUnreadable from "the history names a file that is gone")) pure
+      FileSystem.writeTextAtomically (Layout.inHistory dest name) txt
 
 backfillChainEntry :: (FileSystem :> es, Hasher :> es) => OsPath -> ChainEntry -> Eff es (Either HistoryError ChainEntry)
 backfillChainEntry folder entry = case entry.c4 of
