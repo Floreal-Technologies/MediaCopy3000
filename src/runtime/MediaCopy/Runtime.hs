@@ -143,7 +143,7 @@ stopWorkers runtime = readIORef runtime.workers >>= mapConcurrently_ cancel
 
 runEffect :: Runtime -> Model -> AppEffect -> IO ()
 runEffect runtime model effect = toasting runtime.shell.post $ case effect of
-  OpenDialog kind toMessage -> runtime.shell.openDialog kind toMessage
+  OpenDialog kind purpose -> runtime.shell.openDialog kind (dialogMessage purpose)
   ComputePlan spec -> planWorker runtime spec
   StartJob plan -> startJob runtime plan
   CancelRunning jobId ->

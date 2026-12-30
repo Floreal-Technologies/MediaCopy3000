@@ -143,9 +143,28 @@ data Message
   deriving stock (Eq, Show)
 
 data DialogKind = PickFolder | SaveAs Text Text
+  deriving stock (Eq, Show)
+
+data DialogPurpose
+  = SourceFolder
+  | DestinationFolder
+  | VerifyTarget
+  | SealTarget
+  | PlanFile Plan
+  | ReportFile JobId
+  deriving stock (Eq, Show)
+
+dialogMessage :: DialogPurpose -> OsPath -> Message
+dialogMessage purpose path = case purpose of
+  SourceFolder -> SourcePicked path
+  DestinationFolder -> DestinationPicked path
+  VerifyTarget -> RequestPlan (Job.VerifyFolder Job.Verify {folder = path})
+  SealTarget -> RequestPlan (Job.SealMediaSource Job.Seal {folder = path})
+  PlanFile plan -> PlanTargetPicked plan path
+  ReportFile jobId -> ReportTargetPicked jobId path
 
 data AppEffect
-  = OpenDialog DialogKind (OsPath -> Message)
+  = OpenDialog DialogKind DialogPurpose
   | StartJob Plan
   | ComputePlan JobSpec
   | CancelRunning JobId
@@ -154,6 +173,7 @@ data AppEffect
   | DestroyWindow
   | ShowChrome Chrome
   | Notify Notification
+  deriving stock (Eq, Show)
 
 data Notification = Notification
   { notificationId :: JobId
@@ -254,8 +274,8 @@ update msg model = case msg of
 
 updateUi :: UiMessage -> Model -> (Model, List AppEffect)
 updateUi msg model = case msg of
-  PickSource -> (model, [OpenDialog PickFolder SourcePicked])
-  AddDestination -> (model, [OpenDialog PickFolder DestinationPicked])
+  PickSource -> (model, [OpenDialog PickFolder SourceFolder])
+  AddDestination -> (model, [OpenDialog PickFolder DestinationFolder])
   RemoveDestination i -> (model & #draft % _Just % #destinations %~ deleteAt i, [])
   CloseOffloadDialog -> (model {draft = Nothing}, [])
   SetBase wanted -> (model {appearance = model.appearance {base = wanted}}, [])
@@ -269,7 +289,7 @@ updateUi msg model = case msg of
     _ -> (model, [])
   DiscardPlan -> (model {planPhase = Idle}, [])
   SavePlan -> case model.planPhase of
-    Ready plan -> (model, [OpenDialog (SaveAs (savePlanTitle model.wording) (Job.label plan.spec.job <> "-plan.txt")) (PlanTargetPicked plan)])
+    Ready plan -> (model, [OpenDialog (SaveAs (savePlanTitle model.wording) (Job.label plan.spec.job <> "-plan.txt")) (PlanFile plan)])
     _ -> (model, [])
   SelectJob mjid -> (model {selected = mjid}, [])
   SetFileFilter f -> (model {fileFilter = f}, [])
@@ -288,8 +308,8 @@ updateUi msg model = case msg of
 runCommand :: Command.Command -> Model -> (Model, List AppEffect)
 runCommand command model = case command of
   Command.NewOffload -> (model {draft = Just OffloadDraft {mediaSource = Nothing, destinations = []}}, [])
-  Command.VerifyFolder -> (model, [OpenDialog PickFolder (\folder -> RequestPlan (Job.VerifyFolder Job.Verify {folder}))])
-  Command.SealMedia -> (model, [OpenDialog PickFolder (\folder -> RequestPlan (Job.SealMediaSource Job.Seal {folder}))])
+  Command.VerifyFolder -> (model, [OpenDialog PickFolder VerifyTarget])
+  Command.SealMedia -> (model, [OpenDialog PickFolder SealTarget])
   Command.SaveReport -> saveSelectedReport model
   Command.CancelJob -> case model.selected of
     Nothing -> (model, [])
@@ -324,7 +344,7 @@ saveSelectedReport model = case selectedEntry model of
     ,
       [ OpenDialog
           (SaveAs (saveReportTitle model.wording) (Job.label entry.state.spec.job <> "-report.txt"))
-          (ReportTargetPicked entry.state.spec.id)
+          (ReportFile entry.state.spec.id)
       ]
     )
 
