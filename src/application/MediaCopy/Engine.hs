@@ -276,15 +276,9 @@ publishAndVerify rel writes mtime srcHash = do
     Emit.event (JobEvent.FileStatusChanged rel FileStatus.Publishing)
     FileSystem.publish writes mtime
   Emit.event (JobEvent.FileStatusChanged rel FileStatus.Verifying)
-  verifyDestinations writes srcHash
-
-verifyDestinations
-  :: (Hashing es)
-  => Vector PlannedWrite
-  -> Hash
-  -> Eff es FileOutcome
-verifyDestinations writes srcHash = go (V.toList writes)
+  go (V.toList writes)
   where
+    go :: (Hashing es) => List PlannedWrite -> Eff es FileOutcome
     go [] = pure FileOutcome.Ok
     go (w : ws) = do
       (actual, _) <- hashOf FileSystem.FromDevice w.final advanceProgress
@@ -390,27 +384,19 @@ runStep root recorded step = case step.op of
   PlanStep.ReportMissing -> runFileStep step (pure Nothing) (pure FileStepResult {outcome = FileOutcome.Missing, manifestEntry = Nothing})
   PlanStep.ReportNew -> do
     Emit.event (JobEvent.FileStatusChanged step.path FileStatus.Hashing)
-    hashStep reportNew
+    hashStep (const (FileOutcome.New, FileEntry.Original))
   PlanStep.VerifyAgainst expected -> do
     Emit.event (JobEvent.FileStatusChanged step.path FileStatus.Verifying)
-    hashStep (reportVerified expected)
+    hashStep (\actual -> if actual == expected then (FileOutcome.Ok, FileEntry.Verified) else (FileOutcome.HashMismatch (FileOutcome.Mismatch expected actual), FileEntry.Failed))
   where
     path = RelPath.toOsPath root step.path
-    hashStep report = runFileStep step (pure Nothing) $ do
+    hashStep :: (Copying es) => (Hash -> (FileOutcome, FileEntry.Action)) -> Eff es FileStepResult
+    hashStep classify = runFileStep step (pure Nothing) $ do
       (actual, mtime) <- hashOf FileSystem.FromDevice path advanceProgress
       flushProgress
       t <- asks @Creator (.creationDate)
-      pure (report actual mtime t)
-    reportNew actual mtime t =
-      FileStepResult {outcome = FileOutcome.New, manifestEntry = Just (FileEntry.new step.path step.size mtime actual FileEntry.Original t)}
-    reportVerified expected actual mtime t
-      | actual == expected =
-          FileStepResult {outcome = FileOutcome.Ok, manifestEntry = Just (FileEntry.new step.path step.size mtime expected FileEntry.Verified t)}
-      | otherwise =
-          FileStepResult
-            { outcome = FileOutcome.HashMismatch (FileOutcome.Mismatch expected actual)
-            , manifestEntry = Just (FileEntry.new step.path step.size mtime actual FileEntry.Failed t)
-            }
+      let (outcome, action) = classify actual
+      pure FileStepResult {outcome, manifestEntry = Just (FileEntry.new step.path step.size mtime actual action t)}
 
 runSteps
   :: (Copying es)
