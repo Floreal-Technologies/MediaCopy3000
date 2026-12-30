@@ -14,8 +14,6 @@ module Ascmhl.Xml
   , el
   , elWith
   , ownAttrs
-  , txt
-  , kept
   ) where
 
 import Control.Exception (SomeException, displayException)
@@ -115,9 +113,3 @@ el ns local attrs kids = elWith ns local (ownAttrs attrs) kids
 
 elWith :: Text -> Text -> Map Name Text -> List Node -> Node
 elWith ns local attrs kids = NodeElement (Element (nsName ns local) attrs kids)
-
-txt :: Text -> Node
-txt value = NodeContent value
-
-kept :: Vector Node -> List Node
-kept nodes = V.toList nodes

@@ -19,7 +19,7 @@ import Data.Text.Read qualified as TR
 import Data.Vector (Vector)
 import Data.Vector qualified as V
 import System.OsPath (OsPath)
-import Text.XML (Element (..))
+import Text.XML (Element (..), Node (..))
 import Text.XML.Cursor (anyElement, laxElement, ($/))
 
 import Ascmhl.Algo qualified as Algo
@@ -89,5 +89,5 @@ render chain = Xml.renderDoc root
     root = Element (Xml.nsName n Schema.ascmhldirectory) Map.empty (V.toList (V.map entry chain.entries))
     entry e =
       Xml.el n Schema.hashlist [(Schema.sequencenr, T.show e.sequenceNr)] $
-        Xml.el n Schema.path [] [Xml.txt (display e.path)]
-          : (maybe [] (\h -> [Xml.el n (display h.algo) [] [Xml.txt h.value]]) e.c4 <> Xml.kept e.unknown)
+        Xml.el n Schema.path [] [NodeContent (display e.path)]
+          : (maybe [] (\h -> [Xml.el n (display h.algo) [] [NodeContent h.value]]) e.c4 <> V.toList e.unknown)

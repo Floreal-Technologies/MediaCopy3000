@@ -8,7 +8,6 @@ module Ascmhl.Manifest
   ) where
 
 import Data.Foldable (traverse_)
-import Data.Function ((&))
 import Data.Int (Int64)
 import Data.List (List, find, sortOn)
 import Data.Map.Strict (Map)
@@ -246,20 +245,18 @@ render m = Xml.renderDoc root
           , manifestEl Schema.processinfo [] (processInfoChildren m)
           ]
             <> hashesEl m.entries
-            <> Xml.kept m.unknown
+            <> V.toList m.unknown
         )
-
-nonEmptyVector :: Vector a -> Maybe (Vector a)
-nonEmptyVector v = if V.null v then Nothing else Just v
 
 keptLocalName :: Node -> Text
 keptLocalName = \case
   NodeElement e -> nameLocalName e.elementName
   _ -> ""
 
-inSchemaOrder :: List (Text, Node) -> List Node
-inSchemaOrder named = named & sortOn (position . fst) & map snd
+inSchemaOrder :: List Node -> List Node
+inSchemaOrder = sortOn (position . keptLocalName)
   where
+    position :: Text -> Int
     position name = fromMaybe (V.length Schema.hashFormatOrder) (V.elemIndex name Schema.hashFormatOrder)
 
 manifestEl :: Text -> List (Text, Text) -> List Node -> Node
@@ -273,12 +270,12 @@ creatorInfoEl creator =
   manifestEl
     Schema.creatorinfo
     []
-    ( [ manifestEl Schema.creationdate [] [Xml.txt (Time.render creator.creationDate)]
-      , manifestEl Schema.hostname [] [Xml.txt creator.hostname]
-      , manifestEl Schema.tool (optAttr Schema.version creator.toolVersion) [Xml.txt creator.toolName]
+    ( [ manifestEl Schema.creationdate [] [NodeContent (Time.render creator.creationDate)]
+      , manifestEl Schema.hostname [] [NodeContent creator.hostname]
+      , manifestEl Schema.tool (optAttr Schema.version creator.toolVersion) [NodeContent creator.toolName]
       ]
         <> map authorEl (V.toList creator.authors)
-        <> Xml.kept creator.unknown
+        <> V.toList creator.unknown
     )
 
 authorEl :: Author -> Node
@@ -286,37 +283,28 @@ authorEl author =
   manifestEl
     Schema.author
     (optAttr Schema.email author.email <> optAttr Schema.phone author.phone <> optAttr Schema.role author.role)
-    [Xml.txt author.name]
+    [NodeContent author.name]
 
 optAttr :: Text -> Maybe Text -> List (Text, Text)
 optAttr key = maybe [] (\v -> [(key, v)])
 
 processInfoChildren :: Manifest -> List Node
 processInfoChildren m =
-  [manifestEl Schema.process [] [Xml.txt (display m.process)]]
+  [manifestEl Schema.process [] [NodeContent (display m.process)]]
     <> rootHashEl m.rootHash
     <> ignoreEl m.ignorePatterns
 
 rootHashEl :: Vector DirHash -> List Node
-rootHashEl hashes =
-  maybe [] (\present -> [manifestEl Schema.roothash [] (dirHashChildren present)]) (nonEmptyVector hashes)
+rootHashEl hashes = [manifestEl Schema.roothash [] (dirHashChildren hashes) | not (V.null hashes)]
 
 ignoreEl :: Vector Text -> List Node
-ignoreEl patterns =
-  maybe
-    []
-    (\present -> [manifestEl Schema.ignore [] (V.toList (V.map ignorePatternEl present))])
-    (nonEmptyVector patterns)
+ignoreEl patterns = [manifestEl Schema.ignore [] (V.toList (V.map ignorePatternEl patterns)) | not (V.null patterns)]
 
 ignorePatternEl :: Text -> Node
-ignorePatternEl p = manifestEl Schema.ignorePattern [] [Xml.txt p]
+ignorePatternEl p = manifestEl Schema.ignorePattern [] [NodeContent p]
 
 hashesEl :: Vector ManifestEntry -> List Node
-hashesEl entries =
-  maybe
-    []
-    (\rendered -> [manifestEl Schema.hashes [] (V.toList rendered)])
-    (nonEmptyVector (V.mapMaybe entryEl entries))
+hashesEl entries = [manifestEl Schema.hashes [] rendered | rendered@(_ : _) <- [mapMaybe entryEl (V.toList entries)]]
 
 entryEl :: ManifestEntry -> Maybe Node
 entryEl = \case
@@ -331,8 +319,8 @@ fileEntryEl e =
     manifestElWith
       Schema.path
       (Xml.ownAttrs (sizeAttr e.size <> [(Schema.lastmodificationdate, Time.render e.lastModified)]) <> e.pathAttrs)
-      [Xml.txt (display e.path)]
-      : inSchemaOrder (fileHashes e <> keptNamed e.unknown)
+      [NodeContent (display e.path)]
+      : inSchemaOrder (map fileFormatEl (V.toList e.hashes) <> V.toList e.unknown)
 
 dirEntryEl :: DirectoryEntry -> Node
 dirEntryEl d =
@@ -340,8 +328,8 @@ dirEntryEl d =
     manifestElWith
       Schema.path
       (Xml.ownAttrs [(Schema.lastmodificationdate, Time.render d.lastModified)] <> d.pathAttrs)
-      [Xml.txt (display d.path)]
-      : (maybe [] dirHashChildren (nonEmptyVector d.hashes) <> Xml.kept d.unknown)
+      [NodeContent (display d.path)]
+      : ((if V.null d.hashes then [] else dirHashChildren d.hashes) <> V.toList d.unknown)
 
 dirHashChildren :: Vector DirHash -> List Node
 dirHashChildren hashes =
@@ -351,20 +339,14 @@ dirHashChildren hashes =
 
 dirFormatEl :: Hash -> Maybe UTCTime -> Map Name Text -> Node
 dirFormatEl h hashDate extra =
-  manifestElWith (display h.algo) (Xml.ownAttrs (hashDateAttr hashDate) <> extra) [Xml.txt h.value]
-
-fileHashes :: FileEntry -> List (Text, Node)
-fileHashes e = e.hashes & V.toList & map (\mh -> (display mh.hash.algo, fileFormatEl mh))
-
-keptNamed :: Vector Node -> List (Text, Node)
-keptNamed nodes = nodes & V.toList & map (\nd -> (keptLocalName nd, nd))
+  manifestElWith (display h.algo) (Xml.ownAttrs (hashDateAttr hashDate) <> extra) [NodeContent h.value]
 
 fileFormatEl :: FileEntry.HashRecord -> Node
 fileFormatEl mh =
   manifestElWith
     (display mh.hash.algo)
     (Xml.ownAttrs ([(Schema.action, display mh.action)] <> hashDateAttr mh.hashDate) <> mh.extraAttrs)
-    [Xml.txt mh.hash.value]
+    [NodeContent mh.hash.value]
 
 hashDateAttr :: Maybe UTCTime -> List (Text, Text)
 hashDateAttr hashDate = maybe [] (\t -> [(Schema.hashdate, Time.render t)]) hashDate
