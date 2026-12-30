@@ -8,6 +8,8 @@ import Data.Text (Text)
 
 import Ascmhl.Algo (Algo)
 import Ascmhl.Algo qualified as Algo
+import Ascmhl.C4 qualified as C4
+import Ascmhl.Hex qualified as Hex
 
 -- $setup
 -- >>> import Ascmhl.Hex qualified as Hex
@@ -24,4 +26,6 @@ data Hash = Hash
 -- >>> digest Hash {algo = Algo.MD5, value = "0f1"}
 -- Nothing
 digest :: Hash -> Maybe ByteString
-digest h = (Algo.spec h.algo).toDigest h.value
+digest h = case h.algo of
+  Algo.C4 -> C4.toBytes h.value
+  (Algo.XXH64; Algo.MD5; Algo.SHA1) -> Hex.toBytes h.value

@@ -84,7 +84,9 @@ hashElement hc = do
   local <- localName hc
   algo <- Algo.fromMhlElement local
   let raw = T.strip (T.concat (hc $/ content))
-  pure (Hash.Hash algo ((Algo.spec algo).readValue raw))
+  pure $ Hash.Hash algo $ case algo of
+    Algo.C4 -> raw
+    (Algo.XXH64; Algo.MD5; Algo.SHA1) -> T.toLower raw
 
 pathElement :: Text -> Cursor -> Either Text (Cursor, RelPath)
 pathElement what c = do
