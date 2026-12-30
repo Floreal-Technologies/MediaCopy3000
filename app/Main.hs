@@ -28,13 +28,17 @@ import MediaCopy.Gtk.Runtime qualified as Runtime
 import MediaCopy.Gtk.Screenshot (Startup (..))
 import MediaCopy.Interface.Report (renderPlanText)
 
-type Outcome = Either String ExitCode
+data Outcome
+  = Exit ExitCode
+  | Refuse String
+  | OpenWindow (Maybe Startup)
 
 main :: IO ()
 main =
   withStderrLogger (\logger -> AppStack.run logger program) >>= \case
-    Left message -> die message
-    Right code -> exitWith code
+    Exit code -> exitWith code
+    Refuse message -> die message
+    OpenWindow chosen -> Runtime.start chosen
 
 program :: Eff AppStack Outcome
 program = do
@@ -69,12 +73,12 @@ parseAndRun args =
     Failure failure -> do
       let (message, code) = renderFailure failure "mediacopy3000"
       case code of
-        ExitSuccess -> Console.writeLine Console.Stdout (T.pack message) >> pure (Right ExitSuccess)
-        ExitFailure _ -> Console.writeLine Console.Stderr (T.pack message) >> pure (Right (ExitFailure 2))
+        ExitSuccess -> Console.writeLine Console.Stdout (T.pack message) >> pure (Exit ExitSuccess)
+        ExitFailure _ -> Console.writeLine Console.Stderr (T.pack message) >> pure (Exit (ExitFailure 2))
     CompletionInvoked completion -> do
       output <- liftIO (execCompletion completion "mediacopy3000")
       Console.writeText Console.Stdout (T.pack output)
-      pure (Right ExitSuccess)
+      pure (Exit ExitSuccess)
 
 data Command
   = ListScenes
@@ -83,13 +87,11 @@ data Command
 
 run :: Command -> Eff AppStack Outcome
 run = \case
-  ListScenes -> forM_ sceneNames (Console.writeLine Console.Stdout) >> pure (Right ExitSuccess)
+  ListScenes -> forM_ sceneNames (Console.writeLine Console.Stdout) >> pure (Exit ExitSuccess)
   PlanOnly job -> planCommand job
   Gui -> do
     Console.writeLine Console.Stdout banner
-    startup >>= \case
-      Left message -> pure (Left message)
-      Right chosen -> liftIO (Runtime.start chosen) >> pure (Right ExitSuccess)
+    startup <&> either Refuse OpenWindow
 
 commandInfo :: ParserInfo Command
 commandInfo =
@@ -138,10 +140,10 @@ planCommand job = do
   let spec = JobSpec.JobSpec {id = JobId.JobId 1, job, createdAt = now}
   attempt <- try @SomeException (Planner.plan spec)
   case attempt of
-    Left err -> Console.writeLine Console.Stderr (T.pack (displayException err)) >> pure (Right (ExitFailure 2))
+    Left err -> Console.writeLine Console.Stderr (T.pack (displayException err)) >> pure (Exit (ExitFailure 2))
     Right plan -> do
       Console.writeText Console.Stdout (renderPlanText spec plan)
-      pure (Right (if Plan.blocked plan then ExitFailure 1 else ExitSuccess))
+      pure (Exit (if Plan.blocked plan then ExitFailure 1 else ExitSuccess))
 
 startup :: Eff AppStack (Either String (Maybe Startup))
 startup =
