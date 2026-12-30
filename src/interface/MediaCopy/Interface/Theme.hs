@@ -16,7 +16,7 @@ module MediaCopy.Interface.Theme
 import Data.Text qualified as T
 
 import MediaCopy.Interface.Translation
-import MediaCopy.Interface.Translation.Messages
+import MediaCopy.Interface.Translation.Messages qualified as Messages
 
 data PaletteMode = DarkPalette | LightPalette
   deriving stock (Bounded, Enum, Eq, Ord, Show)
@@ -64,26 +64,26 @@ resolveMode base desktop = fromMaybe desktop (forcedBase base)
 
 displayBase :: Wording -> Base -> Text
 displayBase wording = \case
-  FollowDesktop -> getTranslation wording themeBaseFollowDesktop []
-  AlwaysLight -> getTranslation wording themeBaseAlwaysLight []
-  AlwaysDark -> getTranslation wording themeBaseAlwaysDark []
+  FollowDesktop -> getTranslation wording Messages.themeBaseFollowDesktop []
+  AlwaysLight -> getTranslation wording Messages.themeBaseAlwaysLight []
+  AlwaysDark -> getTranslation wording Messages.themeBaseAlwaysDark []
 
 displayAccent :: Wording -> Maybe Accent -> Text
 displayAccent wording = \case
-  Nothing -> getTranslation wording themeAccentDesktop []
+  Nothing -> getTranslation wording Messages.themeAccentDesktop []
   Just accent -> accentLabel wording accent
 
 accentLabel :: Wording -> Accent -> Text
 accentLabel wording = \case
-  Blue -> getTranslation wording themeAccentBlue []
-  Teal -> getTranslation wording themeAccentTeal []
-  Green -> getTranslation wording themeAccentGreen []
-  Yellow -> getTranslation wording themeAccentYellow []
-  Orange -> getTranslation wording themeAccentOrange []
-  Red -> getTranslation wording themeAccentRed []
-  Pink -> getTranslation wording themeAccentPink []
-  Purple -> getTranslation wording themeAccentPurple []
-  Slate -> getTranslation wording themeAccentSlate []
+  Blue -> getTranslation wording Messages.themeAccentBlue []
+  Teal -> getTranslation wording Messages.themeAccentTeal []
+  Green -> getTranslation wording Messages.themeAccentGreen []
+  Yellow -> getTranslation wording Messages.themeAccentYellow []
+  Orange -> getTranslation wording Messages.themeAccentOrange []
+  Red -> getTranslation wording Messages.themeAccentRed []
+  Pink -> getTranslation wording Messages.themeAccentPink []
+  Purple -> getTranslation wording Messages.themeAccentPurple []
+  Slate -> getTranslation wording Messages.themeAccentSlate []
 
 -- |
 -- >>> accentName Purple

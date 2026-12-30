@@ -46,7 +46,7 @@ import MediaCopy.Domain.Target qualified as Target
 import MediaCopy.Interface.Translation
 import MediaCopy.Interface.Translation.English qualified as English
 import MediaCopy.Interface.Translation.French qualified as French
-import MediaCopy.Interface.Translation.Messages
+import MediaCopy.Interface.Translation.Messages qualified as Messages
 
 -- $setup
 -- >>> import System.OsPath (unsafeEncodeUtf)
@@ -66,11 +66,11 @@ count n = T.show n
 -- "95,6\160Go"
 humanBytes :: Wording -> Int64 -> Text
 humanBytes wording n
-  | n < 1_000 = sized sizeBytes (count n)
-  | n < 999_500 = sized sizeKilobytes (count (round (bytes / 1e3) :: Int64))
-  | n < 999_950_000 = sized sizeMegabytes (decimal wording (bytes / 1e6))
-  | n < 999_950_000_000 = sized sizeGigabytes (decimal wording (bytes / 1e9))
-  | otherwise = sized sizeTerabytes (decimal wording (bytes / 1e12))
+  | n < 1_000 = sized Messages.sizeBytes (count n)
+  | n < 999_500 = sized Messages.sizeKilobytes (count (round (bytes / 1e3) :: Int64))
+  | n < 999_950_000 = sized Messages.sizeMegabytes (decimal wording (bytes / 1e6))
+  | n < 999_950_000_000 = sized Messages.sizeGigabytes (decimal wording (bytes / 1e9))
+  | otherwise = sized Messages.sizeTerabytes (decimal wording (bytes / 1e12))
   where
     bytes = fromIntegral n :: Double
     sized reference size = getTranslation wording reference [("size", str size)]
@@ -81,7 +81,7 @@ humanBytes wording n
 -- >>> humanRate (embeddedWording French) 1.1e9
 -- "1,1\160Go/s"
 humanRate :: Wording -> Double -> Text
-humanRate wording bytesPerSecond = getTranslation wording sizePerSecond [("size", str (humanBytes wording bytes))]
+humanRate wording bytesPerSecond = getTranslation wording Messages.sizePerSecond [("size", str (humanBytes wording bytes))]
   where
     bytes
       | isNormalPositive bytesPerSecond = round bytesPerSecond
@@ -93,7 +93,7 @@ humanRate wording bytesPerSecond = getTranslation wording sizePerSecond [("size"
 -- >>> humanPercent (embeddedWording French) 42
 -- "42\160%"
 humanPercent :: Wording -> Int -> Text
-humanPercent wording percent = getTranslation wording progressPercent [("percent", str (count percent))]
+humanPercent wording percent = getTranslation wording Messages.progressPercent [("percent", str (count percent))]
 
 -- |
 -- >>> humanEta (embeddedWording English) 125
@@ -104,9 +104,9 @@ humanPercent wording percent = getTranslation wording progressPercent [("percent
 -- "1\160h 5\160min"
 humanEta :: Wording -> Double -> Text
 humanEta wording seconds
-  | total < 60 = getTranslation wording durationSeconds [("seconds", str (count total))]
-  | total < 3_600 = getTranslation wording durationMinutes [("minutes", str (count (total `div` 60))), ("seconds", str (subunit wording (total `mod` 60)))]
-  | otherwise = getTranslation wording durationHours [("hours", str (count (total `div` 3_600))), ("minutes", str (subunit wording (total `mod` 3_600 `div` 60)))]
+  | total < 60 = getTranslation wording Messages.durationSeconds [("seconds", str (count total))]
+  | total < 3_600 = getTranslation wording Messages.durationMinutes [("minutes", str (count (total `div` 60))), ("seconds", str (subunit wording (total `mod` 60)))]
+  | otherwise = getTranslation wording Messages.durationHours [("hours", str (count (total `div` 3_600))), ("minutes", str (subunit wording (total `mod` 3_600 `div` 60)))]
   where
     total
       | isNormalPositive seconds = round seconds :: Int
@@ -135,7 +135,7 @@ quietLine :: Wording -> JobState.Doing -> NominalDiffTime -> Text
 quietLine wording doing quiet =
   getTranslation
     wording
-    quietDoing
+    Messages.quietDoing
     [ ("doing", str (doingText wording doing))
     , ("elapsed", str (humanEta wording (realToFrac quiet)))
     ]
@@ -143,7 +143,7 @@ quietLine wording doing quiet =
 doingText :: Wording -> JobState.Doing -> Text
 doingText wording = \case
   JobState.OnFile status -> fileStatusText wording status
-  JobState.WritingManifest -> getTranslation wording doingWritingManifest []
+  JobState.WritingManifest -> getTranslation wording Messages.doingWritingManifest []
 
 -- |
 -- >>> fileStatusText (embeddedWording English) FileStatus.Flushing
@@ -152,18 +152,18 @@ doingText wording = \case
 -- "I/O error: disk full"
 fileStatusText :: Wording -> FileStatus -> Text
 fileStatusText wording = \case
-  FileStatus.Pending -> plain fileStatusPending
-  FileStatus.Hashing -> plain fileStatusHashing
-  FileStatus.Copying -> plain fileStatusCopying
-  FileStatus.Flushing -> plain fileStatusFlushing
-  FileStatus.Publishing -> plain fileStatusPublishing
-  FileStatus.Verifying -> plain fileStatusVerifying
-  FileStatus.Done FileOutcome.Ok -> plain fileStatusVerified
-  FileStatus.Done (FileOutcome.HashMismatch _) -> plain fileStatusHashMismatch
-  FileStatus.Done FileOutcome.Missing -> plain fileStatusMissing
-  FileStatus.Done FileOutcome.New -> plain fileStatusNew
-  FileStatus.Done (FileOutcome.IoError message) -> getTranslation wording fileStatusIoError [("message", str message)]
-  FileStatus.Done (FileOutcome.Replaced _) -> plain fileStatusReplaced
+  FileStatus.Pending -> plain Messages.fileStatusPending
+  FileStatus.Hashing -> plain Messages.fileStatusHashing
+  FileStatus.Copying -> plain Messages.fileStatusCopying
+  FileStatus.Flushing -> plain Messages.fileStatusFlushing
+  FileStatus.Publishing -> plain Messages.fileStatusPublishing
+  FileStatus.Verifying -> plain Messages.fileStatusVerifying
+  FileStatus.Done FileOutcome.Ok -> plain Messages.fileStatusVerified
+  FileStatus.Done (FileOutcome.HashMismatch _) -> plain Messages.fileStatusHashMismatch
+  FileStatus.Done FileOutcome.Missing -> plain Messages.fileStatusMissing
+  FileStatus.Done FileOutcome.New -> plain Messages.fileStatusNew
+  FileStatus.Done (FileOutcome.IoError message) -> getTranslation wording Messages.fileStatusIoError [("message", str message)]
+  FileStatus.Done (FileOutcome.Replaced _) -> plain Messages.fileStatusReplaced
   where
     plain reference = getTranslation wording reference []
 
@@ -185,38 +185,38 @@ subunit wording = case wording.language of
 resultText :: Wording -> Job.Kind -> JobResult -> Text
 resultText wording kind = \case
   JobResult.AllOk -> case kind of
-    (Job.OffloadKind; Job.VerifyKind) -> getTranslation wording resultAllVerified []
-    Job.SealKind -> getTranslation wording resultAllSealed []
-  JobResult.WithFailures n -> getTranslation wording resultWithFailures [("count", toValue n)]
+    (Job.OffloadKind; Job.VerifyKind) -> getTranslation wording Messages.resultAllVerified []
+    Job.SealKind -> getTranslation wording Messages.resultAllSealed []
+  JobResult.WithFailures n -> getTranslation wording Messages.resultWithFailures [("count", toValue n)]
 
 -- >>> jobFinishedToast (embeddedWording English) "A001" Job.OffloadKind JobResult.AllOk
 -- "A001: finished, all files verified"
 jobFinishedToast :: Wording -> Text -> Job.Kind -> JobResult -> Text
 jobFinishedToast wording label kind result =
-  getTranslation wording toastJobFinished [("label", str label), ("result", str (resultText wording kind result))]
+  getTranslation wording Messages.toastJobFinished [("label", str label), ("result", str (resultText wording kind result))]
 
 jobFinishedNotifTitle :: Wording -> Text -> Text
 jobFinishedNotifTitle wording label =
-  getTranslation wording notifJobFinishedTitle [("label", str label)]
+  getTranslation wording Messages.notifJobFinishedTitle [("label", str label)]
 
 jobFailedNotifTitle :: Wording -> Text -> Text
 jobFailedNotifTitle wording label =
-  getTranslation wording notifJobFailedTitle [("label", str label)]
+  getTranslation wording Messages.notifJobFailedTitle [("label", str label)]
 
 jobFailedToast :: Wording -> Text -> Text -> Text
-jobFailedToast wording label message = getTranslation wording toastJobFailed [("label", str label), ("message", str message)]
+jobFailedToast wording label message = getTranslation wording Messages.toastJobFailed [("label", str label), ("message", str message)]
 
 savePlanTitle :: Wording -> Text
-savePlanTitle wording = getTranslation wording dialogSavePlan []
+savePlanTitle wording = getTranslation wording Messages.dialogSavePlan []
 
 saveReportTitle :: Wording -> Text
-saveReportTitle wording = getTranslation wording dialogSaveReport []
+saveReportTitle wording = getTranslation wording Messages.dialogSaveReport []
 
 -- |
 -- >>> noHistoryText (embeddedWording English) (unsafeEncodeUtf "card")
 -- "no ASC Media Hash List history (ascmhl/) in card"
 noHistoryText :: Wording -> OsPath -> Text
-noHistoryText wording folder = getTranslation wording toastNoHistory [("folder", str (OsPath.toText folder))]
+noHistoryText wording folder = getTranslation wording Messages.toastNoHistory [("folder", str (OsPath.toText folder))]
 
 data KindUi = KindUi
   { icon :: Text
@@ -239,34 +239,34 @@ kindUi = \case
 -- "Copying"
 runningVerbText :: Wording -> Job.Kind -> Text
 runningVerbText wording = \case
-  Job.OffloadKind -> getTranslation wording runningCopying []
-  Job.VerifyKind -> getTranslation wording runningVerifying []
-  Job.SealKind -> getTranslation wording runningSealing []
+  Job.OffloadKind -> getTranslation wording Messages.runningCopying []
+  Job.VerifyKind -> getTranslation wording Messages.runningVerifying []
+  Job.SealKind -> getTranslation wording Messages.runningSealing []
 
 jobKindText :: Wording -> Job.Kind -> Text
 jobKindText wording = \case
-  Job.OffloadKind -> getTranslation wording jobKindOffload []
-  Job.VerifyKind -> getTranslation wording jobKindVerify []
-  Job.SealKind -> getTranslation wording jobKindSeal []
+  Job.OffloadKind -> getTranslation wording Messages.jobKindOffload []
+  Job.VerifyKind -> getTranslation wording Messages.jobKindVerify []
+  Job.SealKind -> getTranslation wording Messages.jobKindSeal []
 
 writeModeText :: Wording -> PlannedWrite.Mode -> Text
 writeModeText wording = \case
-  PlannedWrite.New -> getTranslation wording writeModeCopy []
-  PlannedWrite.Overwrite -> getTranslation wording writeModeOverwrite []
-  PlannedWrite.Reuse -> getTranslation wording writeModeReuse []
+  PlannedWrite.New -> getTranslation wording Messages.writeModeCopy []
+  PlannedWrite.Overwrite -> getTranslation wording Messages.writeModeOverwrite []
+  PlannedWrite.Reuse -> getTranslation wording Messages.writeModeReuse []
 
 processKindText :: Wording -> Process -> Text
 processKindText wording = \case
-  Process.Transfer -> getTranslation wording processTransfer []
-  Process.InPlace -> getTranslation wording processInPlace []
-  Process.Flatten -> getTranslation wording processFlatten []
+  Process.Transfer -> getTranslation wording Messages.processTransfer []
+  Process.InPlace -> getTranslation wording Messages.processInPlace []
+  Process.Flatten -> getTranslation wording Messages.processFlatten []
 
 targetStateText :: Wording -> Target.State -> Text
 targetStateText wording = \case
-  Target.Fresh -> getTranslation wording targetEmpty []
-  Target.NotEmpty -> getTranslation wording targetNotEmpty []
-  Target.Absent -> getTranslation wording targetAbsent []
-  Target.Partial -> getTranslation wording targetPartial []
+  Target.Fresh -> getTranslation wording Messages.targetEmpty []
+  Target.NotEmpty -> getTranslation wording Messages.targetNotEmpty []
+  Target.Absent -> getTranslation wording Messages.targetAbsent []
+  Target.Partial -> getTranslation wording Messages.targetPartial []
 
 -- |
 -- >>> findingText (embeddedWording English) Finding.DestinationForeign
@@ -275,18 +275,18 @@ findingText :: Wording -> Finding.Code -> Text
 findingText wording code = getTranslation wording reference []
   where
     reference = case code of
-      Finding.SourceMissing -> findingSourceMissing
-      Finding.SourceEmpty -> findingSourceEmpty
-      Finding.SourceReadOnly -> findingSourceReadOnly
-      Finding.DestinationPartial -> findingDestinationPartial
-      Finding.DestinationForeign -> findingDestinationForeign
-      Finding.DestinationOtherSource -> findingDestinationOtherSource
-      Finding.DestinationUnavailable -> findingDestinationUnavailable
-      Finding.DestinationHistoryUnreadable -> findingDestinationHistoryUnreadable
-      Finding.InsufficientSpace -> findingInsufficientSpace
-      Finding.FormatUnsettled -> findingFormatUnsettled
-      Finding.ChainNamesNoManifest -> findingChainNamesNoManifest
-      Finding.ChainUnreadable -> findingChainUnreadable
-      Finding.ManifestUnreadable -> findingManifestUnreadable
-      Finding.NoSeal -> findingNoSeal
-      Finding.AlreadySealed -> findingAlreadySealed
+      Finding.SourceMissing -> Messages.findingSourceMissing
+      Finding.SourceEmpty -> Messages.findingSourceEmpty
+      Finding.SourceReadOnly -> Messages.findingSourceReadOnly
+      Finding.DestinationPartial -> Messages.findingDestinationPartial
+      Finding.DestinationForeign -> Messages.findingDestinationForeign
+      Finding.DestinationOtherSource -> Messages.findingDestinationOtherSource
+      Finding.DestinationUnavailable -> Messages.findingDestinationUnavailable
+      Finding.DestinationHistoryUnreadable -> Messages.findingDestinationHistoryUnreadable
+      Finding.InsufficientSpace -> Messages.findingInsufficientSpace
+      Finding.FormatUnsettled -> Messages.findingFormatUnsettled
+      Finding.ChainNamesNoManifest -> Messages.findingChainNamesNoManifest
+      Finding.ChainUnreadable -> Messages.findingChainUnreadable
+      Finding.ManifestUnreadable -> Messages.findingManifestUnreadable
+      Finding.NoSeal -> Messages.findingNoSeal
+      Finding.AlreadySealed -> Messages.findingAlreadySealed
