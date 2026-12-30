@@ -1,7 +1,6 @@
 module Ascmhl.Manifest
   ( Manifest (..)
   , new
-  , withMetadata
   , latestHashes
   , parse
   , render
@@ -35,7 +34,6 @@ import Ascmhl.DirectoryEntry (DirectoryEntry)
 import Ascmhl.DirectoryEntry qualified as DirectoryEntry
 import Ascmhl.FileEntry (FileEntry)
 import Ascmhl.FileEntry qualified as FileEntry
-import Ascmhl.Fragment (Fragment)
 import Ascmhl.Hash (Hash)
 import Ascmhl.Hash qualified as Hash
 import Ascmhl.ManifestEntry (ManifestEntry)
@@ -66,17 +64,6 @@ new creator process rootPair ignorePatterns entries =
     , ignorePatterns
     , entries
     , unknown = V.empty
-    }
-
-withMetadata :: Fragment -> Manifest -> Manifest
-withMetadata fragment manifest =
-  Manifest
-    { creator = manifest.creator
-    , process = manifest.process
-    , rootHash = manifest.rootHash
-    , ignorePatterns = manifest.ignorePatterns
-    , entries = manifest.entries
-    , unknown = V.snoc manifest.unknown (Xml.metadataNode fragment)
     }
 
 -- | The hash to check each file against.

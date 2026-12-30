@@ -61,7 +61,6 @@ library
     Ascmhl.DirectoryEntry
     Ascmhl.DirHash
     Ascmhl.FileEntry
-    Ascmhl.Fragment
     Ascmhl.Hash
     Ascmhl.Hex
     Ascmhl.History
@@ -95,7 +94,6 @@ test-suite ascmhl-test
   hs-source-dirs: test
   main-is: Main.hs
   other-modules:
-    Ascmhl.FragmentTest
     Ascmhl.Generators
     Ascmhl.HashTest
     Ascmhl.ManifestTest

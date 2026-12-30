@@ -3,7 +3,6 @@ module Ascmhl.FileEntry
   , HashRecord (..)
   , Action (..)
   , new
-  , withMetadata
   ) where
 
 import Data.Int (Int64)
@@ -16,10 +15,8 @@ import Data.Vector (Vector)
 import Data.Vector qualified as V
 import Text.XML (Name, Node)
 
-import Ascmhl.Fragment (Fragment)
 import Ascmhl.Hash (Hash)
 import Ascmhl.RelPath (RelPath)
-import Ascmhl.Xml qualified as Xml
 
 -- $setup
 -- >>> import Data.Text.Display (display)
@@ -63,15 +60,4 @@ new path size lastModified hash action hashDate =
     , hashes = V.singleton HashRecord {hash, action, hashDate = Just hashDate, extraAttrs = Map.empty}
     , pathAttrs = Map.empty
     , unknown = V.empty
-    }
-
-withMetadata :: Fragment -> FileEntry -> FileEntry
-withMetadata fragment entry =
-  FileEntry
-    { path = entry.path
-    , size = entry.size
-    , lastModified = entry.lastModified
-    , hashes = entry.hashes
-    , pathAttrs = entry.pathAttrs
-    , unknown = V.snoc entry.unknown (Xml.metadataNode fragment)
     }

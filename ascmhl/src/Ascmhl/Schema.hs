@@ -28,7 +28,6 @@ module Ascmhl.Schema
   , action
   , sequencenr
   , author
-  , metadata
   , email
   , phone
   , role
@@ -128,9 +127,6 @@ sequencenr = "sequencenr"
 
 author :: Text
 author = "author"
-
-metadata :: Text
-metadata = "metadata"
 
 email :: Text
 email = "email"

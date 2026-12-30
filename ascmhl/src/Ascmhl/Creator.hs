@@ -1,7 +1,6 @@
 module Ascmhl.Creator
   ( Creator (..)
   , new
-  , addAuthors
   ) where
 
 import Data.Text (Text)
@@ -32,6 +31,3 @@ new creationDate hostname toolName toolVersion =
     , authors = V.empty
     , unknown = V.empty
     }
-
-addAuthors :: Vector Author -> Creator -> Creator
-addAuthors authors creator = creator {authors = creator.authors <> authors}

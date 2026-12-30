@@ -1,6 +1,5 @@
 module Ascmhl.Xml
   ( nsName
-  , metadataNode
   , parseDoc
   , requireRoot
   , require
@@ -36,8 +35,6 @@ import Text.XML (Document (..), Element (..), Name (..), Node (..), Prologue (..
 import Text.XML.Cursor (Cursor, anyElement, attribute, content, fromDocument, laxElement, node, ($/))
 
 import Ascmhl.Algo qualified as Algo
-import Ascmhl.Fragment (Fragment)
-import Ascmhl.Fragment qualified as Fragment
 import Ascmhl.Hash (Hash)
 import Ascmhl.Hash qualified as Hash
 import Ascmhl.RelPath (RelPath)
@@ -46,9 +43,6 @@ import Ascmhl.Schema qualified as Schema
 
 nsName :: Text -> Text -> Name
 nsName ns local = Name local (Just ns) Nothing
-
-metadataNode :: Fragment -> Node
-metadataNode (Fragment.Fragment nodes) = NodeElement (Element (nsName Schema.manifestNs Schema.metadata) Map.empty (V.toList nodes))
 
 parseDoc :: Text -> Either Text Cursor
 parseDoc t =
