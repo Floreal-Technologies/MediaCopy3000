@@ -75,13 +75,11 @@ jobStem :: JobSpec -> Text
 jobStem spec =
   T.pack (formatTime defaultTimeLocale "%Y-%m-%d_%H%M%S" spec.createdAt)
     <> "-"
-    <> T.show n
+    <> T.show (JobId.getJobIdNumber spec.id)
     <> "-"
     <> Job.label spec.job
     <> "-"
     <> display (Job.kind spec.job)
-  where
-    JobId.JobId n = spec.id
 
 stamp :: UTCTime -> Text
 stamp t = T.pack (formatTime defaultTimeLocale "%Y-%m-%dT%H:%M:%S%3QZ" t)

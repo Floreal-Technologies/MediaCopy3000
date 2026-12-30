@@ -34,9 +34,7 @@ ignorePatterns = V.fromList [".DS_Store", "ascmhl"]
 -- >>> map (isIgnoredName . unsafeEncodeUtf) [".DS_Store", "ascmhl", "A001.mxf"]
 -- [True,True,False]
 isIgnoredName :: OsPath -> Bool
-isIgnoredName name = case decodeUtf name of
-  Nothing -> False
-  Just s -> T.pack s `V.elem` ignorePatterns
+isIgnoredName name = OsPath.toText name `V.elem` ignorePatterns
 
 -- |
 -- >>> relPathOf (unsafeEncodeUtf "/media/card") (unsafeEncodeUtf "/media/card/day1/a.mxf")

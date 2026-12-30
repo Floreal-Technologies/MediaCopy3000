@@ -4,11 +4,8 @@ module MediaCopy.Domain.Finding
   , onlyIf
   , blockerFor
   , historyBlocker
-  , formatCode
   ) where
 
-import MediaCopy.Domain.HashFormat (FormatError)
-import MediaCopy.Domain.HashFormat qualified as HashFormat
 import MediaCopy.Domain.HistoryError (HistoryError)
 import MediaCopy.Domain.HistoryError qualified as HistoryError
 import MediaCopy.Domain.HistoryRead (HistoryRead)
@@ -86,7 +83,3 @@ historyCode = \case
   HistoryError.ChainNotParsed _ _ -> ChainUnreadable
   HistoryError.ChainEmpty _ -> ChainNamesNoManifest
   (HistoryError.ManifestNotFound _; HistoryError.ManifestNotParsed _ _; HistoryError.HistoryUnreadable _ _) -> ManifestUnreadable
-
-formatCode :: FormatError -> Code
-formatCode = \case
-  HashFormat.MixedFormats _ -> FormatUnsettled

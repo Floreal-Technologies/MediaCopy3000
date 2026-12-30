@@ -14,10 +14,7 @@ import System.OsPath (OsPath, unsafeEncodeUtf, (</>))
 
 newtype RelPath = RelPath Text
   deriving stock (Show)
-  deriving newtype (Eq, Ord)
-
-instance Display RelPath where
-  displayBuilder (RelPath t) = displayBuilder t
+  deriving newtype (Eq, Ord, Display)
 
 parse :: Text -> Maybe RelPath
 parse t

@@ -1,5 +1,3 @@
-{-# LANGUAGE TypeFamilies #-}
-
 module MediaCopy.Effects.Console
   ( Stream (..)
   , Console (..)

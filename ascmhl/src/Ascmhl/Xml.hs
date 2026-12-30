@@ -30,7 +30,7 @@ import Data.Text.Read qualified as TR
 import Data.Vector (Vector)
 import Data.Vector qualified as V
 import Text.XML (Document (..), Element (..), Name (..), Node (..), Prologue (..), def, parseText, renderText)
-import Text.XML.Cursor (Cursor, anyElement, attribute, content, fromDocument, laxElement, node, ($/))
+import Text.XML.Cursor (Cursor, attribute, checkName, content, fromDocument, laxElement, node, ($/))
 
 import Ascmhl.Algo qualified as Algo
 import Ascmhl.Hash (Hash)
@@ -96,13 +96,7 @@ pathElement what c = do
   Right (pathC, path)
 
 childrenExcept :: (Text -> Bool) -> Cursor -> Vector Node
-childrenExcept known c =
-  kids
-    & filter (maybe True (not . known) . localName)
-    & map node
-    & V.fromList
-  where
-    kids = c $/ anyElement
+childrenExcept known c = (c $/ checkName (\name -> not (known (nameLocalName name)))) & map node & V.fromList
 
 renderDoc :: Element -> Text
 renderDoc root = TL.toStrict (renderText def (Document (Prologue [] Nothing []) root []))

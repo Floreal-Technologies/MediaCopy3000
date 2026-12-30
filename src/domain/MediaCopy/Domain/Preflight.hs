@@ -109,7 +109,7 @@ offload spec job facts =
       , Finding.onlyIf (exists && V.null files) Finding.Finding {severity = Severity.Warning, code = Finding.SourceEmpty, detail = OsPath.toText source}
       , [Finding.Finding {severity = Severity.Warning, code = Finding.SourceReadOnly, detail = OsPath.toText source} | sourceIsWritable == Just False, Offload.SealBeforeCopy _ <- [job.sealFirst]]
       , Finding.historyBlocker facts.sourceHistory
-      , Finding.blockerFor Finding.formatCode formatResult
+      , Finding.blockerFor (const Finding.FormatUnsettled) formatResult
       , [sealedWarning chain | isJust sealing, not (V.null chain.entries)]
       , targetFindings (V.length dests) steps classified
       , classified & V.toList & concatMap (.findings)
@@ -191,7 +191,7 @@ generationFindings rule folder facts chain formatResult =
         | sealed -> [sealedWarning chain]
       _ -> []
   , Finding.historyBlocker facts.history
-  , Finding.blockerFor Finding.formatCode formatResult
+  , Finding.blockerFor (const Finding.FormatUnsettled) formatResult
   ]
     & concat
     & nubOrd
