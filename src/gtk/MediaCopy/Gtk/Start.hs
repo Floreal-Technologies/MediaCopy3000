@@ -1,6 +1,6 @@
 {-# LANGUAGE ImplicitParams #-}
 
-module MediaCopy.Gtk.Runtime
+module MediaCopy.Gtk.Start
   ( start
   , buildView
   ) where

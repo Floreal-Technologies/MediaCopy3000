@@ -24,8 +24,8 @@ import MediaCopy.Effects.AppStack (AppStack)
 import MediaCopy.Effects.AppStack qualified as AppStack
 import MediaCopy.Effects.Console qualified as Console
 import MediaCopy.Engine.Planner qualified as Planner
-import MediaCopy.Gtk.Runtime qualified as Runtime
 import MediaCopy.Gtk.Screenshot (Startup (..))
+import MediaCopy.Gtk.Start qualified as Start
 import MediaCopy.Interface.Report (renderPlanText)
 
 data Outcome
@@ -38,7 +38,7 @@ main =
   withStderrLogger (\logger -> AppStack.run logger program) >>= \case
     Exit code -> exitWith code
     Refuse message -> die message
-    OpenWindow chosen -> Runtime.start chosen
+    OpenWindow chosen -> Start.start chosen
 
 program :: Eff AppStack Outcome
 program = do

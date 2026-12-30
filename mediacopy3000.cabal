@@ -267,8 +267,8 @@ library
     MediaCopy.Gtk.Environment
     MediaCopy.Gtk.Interpret
     MediaCopy.Gtk.Reload
-    MediaCopy.Gtk.Runtime
     MediaCopy.Gtk.Screenshot
+    MediaCopy.Gtk.Start
     MediaCopy.Gtk.Theme
     MediaCopy.Gtk.View
     MediaCopy.Gtk.Widgets.Common

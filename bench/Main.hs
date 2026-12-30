@@ -35,7 +35,7 @@ import MediaCopy.Effects.AppStack (AppStack)
 import MediaCopy.Effects.Console qualified as Console
 import MediaCopy.Effects.FileSystem qualified as FileSystem
 import MediaCopy.Gtk.Environment (Environment, runIn, withEnvironment)
-import MediaCopy.Gtk.Runtime (buildView)
+import MediaCopy.Gtk.Start (buildView)
 import MediaCopy.Gtk.View (Widgets (..))
 import MediaCopy.Interface.Model
 import MediaCopy.Interface.Theme (Accent (..), PaletteMode (..))
