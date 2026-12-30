@@ -222,7 +222,7 @@ startJob runtime plan = do
         Emit.runWith (\ev -> logLine ev >> liftIO (sink ev)) (Engine.execute host plan)
 
 loadHistory :: Runtime -> Wording -> JobId -> OsPath -> IO ()
-loadHistory runtime wording jobId folder = void $ counted runtime $ do
+loadHistory runtime wording jobId folder = void $ counted runtime $ toasting runtime.shell.post $ do
   loaded <- run runtime (Store.readHistory folder)
   case loaded of
     HistoryRead.Unreadable e -> runtime.shell.post (ShowToast (display e))
