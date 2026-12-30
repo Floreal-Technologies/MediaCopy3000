@@ -44,23 +44,6 @@ data Destination = Destination
   , existing :: Maybe Tree
   }
 
-data Held = Held
-  { finals :: Map RelPath FileSize
-  , firstForeign :: Maybe RelPath
-  }
-
-heldOf :: Set RelPath -> Set RelPath -> Tree -> Held
-heldOf sourceFiles sourceDirs tree = Held {finals, firstForeign}
-  where
-    files = V.toList tree.files
-    finals = files & filter (\pair -> Set.member (fst pair) sourceFiles) & Map.fromList
-    partOfSource p = maybe False (\final -> Set.member final sourceFiles) (Part.strip p)
-    foreignFiles = files & map fst & filter (\p -> not (Set.member p sourceFiles || partOfSource p))
-    foreignDirs = tree.dirs & V.toList & filter (\d -> not (Set.member d sourceDirs))
-    firstForeign = case foreignFiles <> foreignDirs of
-      [] -> Nothing
-      offenders -> Just (minimum offenders)
-
 chainCheck :: Map RelPath ChainEntry -> Chain -> Maybe Finding
 chainCheck sourceByPath destChain =
   destChain.entries
@@ -85,19 +68,24 @@ classify :: Maybe Offload.ExistingCopy -> Set RelPath -> Set RelPath -> Map RelP
 classify choice sourceFiles sourceDirs sourceByPath target = case target.existing of
   Nothing -> plain Target.Absent
   Just tree ->
-    let held = heldOf sourceFiles sourceDirs tree
+    let files = V.toList tree.files
+        finals = files & filter (\pair -> Set.member (fst pair) sourceFiles) & Map.fromList
+        partOfSource p = maybe False (\final -> Set.member final sourceFiles) (Part.strip p)
+        foreignFiles = files & map fst & filter (\p -> not (Set.member p sourceFiles || partOfSource p))
+        foreignDirs = tree.dirs & V.toList & filter (\d -> not (Set.member d sourceDirs))
+        firstForeign = listToMaybe (sort (foreignFiles <> foreignDirs))
         destChain = HistoryRead.readOr (Chain.Chain {entries = V.empty}) target.history
         hasParts = V.any (\entry -> entry & fst & Part.strip & isJust) tree.files
-        empty = Map.null held.finals && isNothing held.firstForeign && not hasParts && V.null destChain.entries
+        empty = Map.null finals && isNothing firstForeign && not hasParts && V.null destChain.entries
         foreignFinding p = Finding.Finding {severity = Severity.Blocker, code = Finding.DestinationForeign, detail = display p}
-        blocked = catMaybes [fmap foreignFinding held.firstForeign, chainCheck sourceByPath destChain]
+        blocked = catMaybes [fmap foreignFinding firstForeign, chainCheck sourceByPath destChain]
         undecided = Finding.onlyIf (isNothing choice) Finding.Finding {severity = Severity.Blocker, code = Finding.DestinationPartial, detail = "choose Resume or Replace under Before Copying"}
     in if empty
          then plain Target.Fresh
          else
            Classified
              { target = Target.Target {root = target.root, freeBytes = free, state = if null blocked then Target.Partial else Target.NotEmpty}
-             , finals = held.finals
+             , finals
              , findings = if null blocked then undecided else blocked
              }
   where
