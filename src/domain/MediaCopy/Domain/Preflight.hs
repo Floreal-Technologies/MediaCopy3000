@@ -9,7 +9,6 @@ module MediaCopy.Domain.Preflight
 import Ascmhl.Algo (Algo)
 import Ascmhl.Chain (Chain)
 import Ascmhl.Chain qualified as Chain
-import Ascmhl.ChainEntry (ChainEntry)
 import Ascmhl.ChainEntry qualified as ChainEntry
 import Ascmhl.Hash (Hash)
 import Ascmhl.Layout qualified as Layout
@@ -33,7 +32,6 @@ import MediaCopy.Domain.Finding (Finding)
 import MediaCopy.Domain.Finding qualified as Finding
 import MediaCopy.Domain.HashFormat (FormatError)
 import MediaCopy.Domain.HashFormat qualified as HashFormat
-import MediaCopy.Domain.HistoryError (HistoryError)
 import MediaCopy.Domain.HistoryRead (HistoryRead)
 import MediaCopy.Domain.HistoryRead qualified as HistoryRead
 import MediaCopy.Domain.Job qualified as Job
@@ -66,36 +64,6 @@ data GenerationFacts = GenerationFacts
   , history :: HistoryRead (Chain, Map RelPath Hash)
   }
 
-data SourceRead = SourceRead
-  { exists :: Bool
-  , files :: Vector (RelPath, FileSize)
-  , dirs :: Vector RelPath
-  , fileSet :: Set RelPath
-  , dirSet :: Set RelPath
-  , chain :: Chain
-  , recorded :: Map RelPath Hash
-  , byPath :: Map RelPath ChainEntry
-  , totalBytes :: Int64
-  }
-
-readSource :: OffloadFacts -> SourceRead
-readSource facts =
-  SourceRead
-    { exists = isJust facts.sourceTree
-    , files
-    , dirs
-    , fileSet = Set.fromList (V.toList (V.map fst files))
-    , dirSet = Set.fromList (V.toList dirs)
-    , chain
-    , recorded
-    , byPath = chain.entries & V.toList & map (\entry -> (entry.path, entry)) & Map.fromList
-    , totalBytes = sum (V.map snd files)
-    }
-  where
-    files = maybe V.empty (.files) facts.sourceTree
-    dirs = maybe V.empty (.dirs) facts.sourceTree
-    (chain, recorded) = HistoryRead.readOr (Chain.Chain {entries = V.empty}, Map.empty) facts.sourceHistory
-
 offload :: JobSpec -> Offload -> OffloadFacts -> Plan
 offload spec job facts =
   Plan.Plan
@@ -103,49 +71,53 @@ offload spec job facts =
     , execution = Plan.CopyInto Plan.CopyPass {source, generations = plannedDests, carried, sourceWritable = sourceIsWritable == Just True}
     , targets
     , format = settledOf formatResult
-    , originsUsed = originsUsedText sealing src.recorded
+    , originsUsed = if isJust sealing then "sealing starts first" else Plan.originsDescription recorded
     , steps
-    , totalBytes = src.totalBytes
+    , totalBytes = sum (V.map snd files)
     , bytesToRead = V.sum (V.map PlanStep.bytesToRead steps) + maybe 0 (.bytes) sealing
-    , creates = createdFolders source dests sealing
+    , creates = dests <> V.fromList [Layout.dir source | isJust sealing]
     , ignorePatterns = Tree.ignorePatterns
     , findings
     , sealPass = sealing
-    , highestGeneration = Chain.highestGeneration src.chain
+    , highestGeneration = Chain.highestGeneration chain
     }
   where
     source = job.source
     sourceIsWritable = facts.sourceTree <&> (.writable)
-    src = readSource facts
-    sealing = planSealPass spec.createdAt source src.dirs src.chain (sealPolicy sourceIsWritable src.chain job.sealFirst) src.recorded src.files
+    exists = isJust facts.sourceTree
+    files = maybe V.empty (.files) facts.sourceTree
+    dirs = maybe V.empty (.dirs) facts.sourceTree
+    (chain, recorded) = HistoryRead.readOr (Chain.Chain {entries = V.empty}, Map.empty) facts.sourceHistory
+    fileSet = Set.fromList (V.toList (V.map fst files))
+    byPath = chain.entries & V.toList & map (\entry -> (entry.path, entry)) & Map.fromList
+    sealing = planSealPass spec.createdAt source dirs chain (sealPolicy sourceIsWritable chain job.sealFirst) recorded files
     dests = V.map (.root) facts.targets
-    classified = V.map (Destination.classify job.existingCopy src.fileSet src.dirSet src.byPath) facts.targets
+    classified = V.map (Destination.classify job.existingCopy fileSet (Set.fromList (V.toList dirs)) byPath) facts.targets
     targets = V.map (.target) classified
     destsHeld = V.zip dests (V.map (.finals) classified)
-    carried = carriedGenerations src.chain sealing
-    destGenerations = destGenerationsOf spec.createdAt src.dirs carried facts.targets
-    plannedDests = V.mapMaybe (either (const Nothing) Just) destGenerations
-    formatResult = HashFormat.settle src.recorded src.fileSet
-    steps = copySteps job destsHeld sealing src
+    carried = Chain.highestGeneration chain + (if isJust sealing then 1 else 0)
+    readable :: Destination -> Bool
+    readable target = isNothing (HistoryRead.fault target.history)
+    plannedDests =
+      facts.targets
+        & V.filter readable
+        & V.map (\target -> generationNumbered spec.createdAt Process.Transfer target.root dirs (carried + 1))
+    formatResult = HashFormat.settle recorded fileSet
+    steps = copySteps job destsHeld sealing recorded files
     findings =
-      [ Finding.onlyIf (not src.exists) Finding.Finding {severity = Severity.Blocker, code = Finding.SourceMissing, detail = OsPath.toText source}
-      , Finding.onlyIf (src.exists && V.null src.files) Finding.Finding {severity = Severity.Warning, code = Finding.SourceEmpty, detail = OsPath.toText source}
-      , sealReadOnlyWarning source sourceIsWritable job.sealFirst
+      [ Finding.onlyIf (not exists) Finding.Finding {severity = Severity.Blocker, code = Finding.SourceMissing, detail = OsPath.toText source}
+      , Finding.onlyIf (exists && V.null files) Finding.Finding {severity = Severity.Warning, code = Finding.SourceEmpty, detail = OsPath.toText source}
+      , [Finding.Finding {severity = Severity.Warning, code = Finding.SourceReadOnly, detail = OsPath.toText source} | sourceIsWritable == Just False, Offload.SealBeforeCopy _ <- [job.sealFirst]]
       , Finding.historyBlocker facts.sourceHistory
       , Finding.blockerFor Finding.formatCode formatResult
-      , sealOverHistoryWarning sealing src.chain
+      , [sealedWarning chain | isJust sealing, not (V.null chain.entries)]
       , targetFindings (V.length dests) steps classified
       , classified & V.toList & concatMap (.findings)
-      , destHistoryBlocker destGenerations
+      , Finding.onlyIf (not (V.all readable facts.targets)) Finding.Finding {severity = Severity.Blocker, code = Finding.DestinationHistoryUnreadable, detail = "a destination's history cannot be read"}
       ]
         & concat
         & nubOrd
         & V.fromList
-
-originsUsedText :: Maybe Plan.SealPass -> Map RelPath Hash -> Text
-originsUsedText sealing expected = case sealing of
-  Just _ -> "sealing starts first"
-  Nothing -> Plan.originsDescription expected
 
 sealPolicy :: Maybe Bool -> Chain -> Offload.SealFirst -> Maybe Offload.OnSealFailure
 sealPolicy sourceIsWritable chain sealFirstOption
@@ -157,35 +129,15 @@ sealPolicy sourceIsWritable chain sealFirstOption
         | V.null chain.entries -> Just Offload.StopBeforeCopy
         | otherwise -> Nothing
 
-createdFolders :: OsPath -> Vector OsPath -> Maybe Plan.SealPass -> Vector OsPath
-createdFolders source dests sealing =
-  dests & V.toList & (<> maybe [] (const [Layout.dir source]) sealing) & V.fromList
-
-carriedGenerations :: Chain -> Maybe Plan.SealPass -> Int
-carriedGenerations chain sealing = Chain.highestGeneration chain + (if isJust sealing then 1 else 0)
-
-destGenerationsOf
-  :: UTCTime
-  -> Vector RelPath
-  -> Int
-  -> Vector Destination
-  -> Vector (Either HistoryError PlannedGeneration)
-destGenerationsOf createdAt destDirs carried targets =
-  V.map
-    ( \target ->
-        maybe (Right (generationNumbered createdAt Process.Transfer target.root destDirs (carried + 1))) Left (HistoryRead.fault target.history)
-    )
-    targets
-
-copySteps :: Offload -> Vector (OsPath, Map RelPath FileSize) -> Maybe Plan.SealPass -> SourceRead -> Vector PlanStep
-copySteps job destsHeld sealing src =
+copySteps :: Offload -> Vector (OsPath, Map RelPath FileSize) -> Maybe Plan.SealPass -> Map RelPath Hash -> Vector (RelPath, FileSize) -> Vector PlanStep
+copySteps job destsHeld sealing recorded files =
   stepsInPathOrder
-    src.files
+    files
     ( \path size ->
         PlanStep.PlanStep
           { path
           , size
-          , op = PlanStep.Copy (expectationOf sealing src.recorded path)
+          , op = PlanStep.Copy (expectationOf sealing recorded path)
           , writes = Destination.writes job.existingCopy destsHeld (path, size)
           }
     )
@@ -195,32 +147,11 @@ expectationOf sealing expected path = case sealing of
   Just _ -> PlanStep.FromSealPass
   Nothing -> maybe PlanStep.NoOriginal PlanStep.Recorded (Map.lookup path expected)
 
-sealReadOnlyWarning :: OsPath -> Maybe Bool -> Offload.SealFirst -> List Finding
-sealReadOnlyWarning source sourceIsWritable = \case
-  Offload.SealBeforeCopy _ | sourceIsWritable == Just False -> [Finding.Finding {severity = Severity.Warning, code = Finding.SourceReadOnly, detail = OsPath.toText source}]
-  _ -> []
-
-sealOverHistoryWarning :: Maybe Plan.SealPass -> Chain -> List Finding
-sealOverHistoryWarning sealing chain = case sealing of
-  Just _ | not (V.null chain.entries) -> [sealedWarning chain]
-  _ -> []
-
 targetFindings :: Int -> Vector PlanStep -> Vector Destination.Classified -> List Finding
 targetFindings count steps classified =
   V.zip (Destination.bytesNeeded count steps) classified
     & V.toList
     & mapMaybe (\pair -> Destination.spaceFinding (fst pair) (snd pair).target)
-
-destHistoryBlocker :: Vector (Either HistoryError a) -> List Finding
-destHistoryBlocker results
-  | V.any isLeft results =
-      [ Finding.Finding
-          { severity = Severity.Blocker
-          , code = Finding.DestinationHistoryUnreadable
-          , detail = "a destination's history cannot be read"
-          }
-      ]
-  | otherwise = []
 
 generation :: JobSpec -> HistoryRule -> GenerationFacts -> Plan
 generation spec rule facts =
