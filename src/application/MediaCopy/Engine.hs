@@ -97,7 +97,7 @@ execute hostname plan
       V.toList (V.map (\finding -> display finding.code <> ": " <> finding.detail) (Plan.blockers plan))
         & T.intercalate "; "
         & JobEvent.Failed
-        & Emit.event
+        & endJob
   | otherwise = do
       startTime <- currentTime
       result <- trySync (runErrorNoCallStack @PlanViolation (evalState (start startTime) (runPlan hostname plan)))
