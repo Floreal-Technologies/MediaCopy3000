@@ -1,13 +1,11 @@
 module MediaCopy.Engine.PlanViolation
   ( PlanViolation (..)
-  , orThrow
   ) where
 
 import Ascmhl.OsPath qualified as OsPath
 import Ascmhl.RelPath (RelPath)
 import Data.Text qualified as T
 import Data.Vector qualified as V
-import Effectful.Error.Static (Error, throwError)
 
 import MediaCopy.Domain.DirectoryHash (DirectoryHashError)
 import MediaCopy.Domain.HistoryError (HistoryError)
@@ -49,6 +47,3 @@ instance Display PlanViolation where
         <> displayBuilder e
     OriginalsMissingAfterSeal source ->
       "ASC MHL: the seal wrote no history under " <> displayBuilder (OsPath.toText source)
-
-orThrow :: (Error PlanViolation :> es) => Either PlanViolation a -> Eff es a
-orThrow = either throwError pure

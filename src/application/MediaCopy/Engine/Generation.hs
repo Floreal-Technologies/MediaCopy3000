@@ -13,17 +13,15 @@ import Ascmhl.DirHash qualified as DirHash
 import Ascmhl.DirectoryEntry qualified as DirectoryEntry
 import Ascmhl.FileEntry (FileEntry)
 import Ascmhl.FileEntry qualified as FileEntry
-import Ascmhl.Hash (Hash)
 import Ascmhl.Layout qualified as Layout
 import Ascmhl.Manifest qualified as Manifest
-import Ascmhl.ManifestEntry (ManifestEntry)
 import Ascmhl.ManifestEntry qualified as ManifestEntry
 import Ascmhl.OsPath qualified as OsPath
 import Ascmhl.RelPath qualified as RelPath
 import Data.Set qualified as Set
 import Data.Text.Encoding qualified as TE
 import Data.Vector qualified as V
-import Effectful.Error.Static (Error, runErrorNoCallStack, throwError)
+import Effectful.Error.Static (Error, runErrorNoCallStackWith, throwError)
 import Effectful.Reader.Static (Reader, ask)
 import System.OsPath (takeFileName)
 
@@ -50,7 +48,8 @@ require folder number = do
       HistoryRead.Unreadable e -> throwError (PlanViolation.HistoryFaultAt folder e)
       HistoryRead.NoHistory -> pure Chain.Chain {entries = V.empty}
       HistoryRead.Recorded found -> pure found
-  PlanViolation.orThrow (requireNextGeneration folder number chain)
+  let found = 1 + Chain.highestGeneration chain
+  when (found /= number) (throwError (PlanViolation.GenerationRaced folder number found))
   pure chain
 
 write
@@ -63,17 +62,18 @@ write planned patterns files = do
   creator <- ask @Creator
   let t = creator.creationDate
   chain <- require planned.folder planned.number
-  hashedFiles <- traverse (\e -> PlanViolation.orThrow (firstHash e) <&> \h -> (e.path, h)) files
+  hashedFiles <- forM files $ \e -> maybe (throwError (PlanViolation.EntryWithoutHash e.path)) (\mh -> pure (e.path, mh.hash)) (e.hashes V.!? 0)
   let tree = DirectoryHash.buildTree hashedFiles planned.directories
   fmt <- ask @Algo
-  rolled <- runErrorNoCallStack @DirectoryHashError (DirectoryHash.compute (Hasher.hashBytes fmt) tree)
-  (rootPair, rows) <- PlanViolation.orThrow (first PlanViolation.HashUndecodable rolled)
+  (rootPair, rows) <- runErrorNoCallStackWith @DirectoryHashError (throwError . PlanViolation.HashUndecodable) (DirectoryHash.compute (Hasher.hashBytes fmt) tree)
   let dirEntry (path, pair) = do
         mtime <- FileSystem.mtimeOf (RelPath.toOsPath planned.folder path)
         pure (DirectoryEntry.new path mtime (DirHash.new t pair.content pair.structure))
   dirRows <- traverse dirEntry rows
   let entries = ManifestEntry.ordered files dirRows
-  PlanViolation.orThrow (requirePlaced files entries)
+      placed = Set.fromList (V.toList (V.map (.path) (ManifestEntry.files entries)))
+      missing = V.filter (\p -> not (Set.member p placed)) (V.map (.path) files)
+  unless (V.null missing) (throwError (PlanViolation.EntriesNotPlaced missing))
   let manifest =
         Manifest.new
           creator
@@ -85,35 +85,11 @@ write planned patterns files = do
       bytes = TE.encodeUtf8 txt
   FileSystem.writeTextAtomically planned.manifest txt
   mh <- Hasher.hashBytes Algo.C4 bytes
-  nameRel <- PlanViolation.orThrow (maybe (Left (PlanViolation.ManifestNameUnusable planned.manifest)) Right (RelPath.parse (OsPath.toText (takeFileName planned.manifest))))
+  nameRel <- maybe (throwError (PlanViolation.ManifestNameUnusable planned.manifest)) pure (RelPath.parse (OsPath.toText (takeFileName planned.manifest)))
   backfilled <-
     traverse
-      (\e -> Store.backfillChainEntry planned.folder e >>= PlanViolation.orThrow . first (PlanViolation.HistoryFaultAt planned.folder))
+      (\e -> Store.backfillChainEntry planned.folder e >>= either (throwError . PlanViolation.HistoryFaultAt planned.folder) pure)
       (Chain.inOrder chain)
   let chain' = Chain.append Chain.Chain {entries = V.fromList backfilled} planned.number nameRel mh
   FileSystem.writeTextAtomically (Layout.chainFile planned.folder) (Chain.render chain')
   Emit.event (JobEvent.MhlWritten planned.manifest)
-
-requireNextGeneration :: OsPath -> Int -> Chain -> Either PlanViolation ()
-requireNextGeneration folder number chain
-  | found == number = Right ()
-  | otherwise = Left (PlanViolation.GenerationRaced folder number found)
-  where
-    found = 1 + Chain.highestGeneration chain
-
-firstHash :: FileEntry -> Either PlanViolation Hash
-firstHash e = case e.hashes V.!? 0 of
-  Just mh -> Right mh.hash
-  Nothing -> Left (PlanViolation.EntryWithoutHash e.path)
-
-requirePlaced :: Vector FileEntry -> Vector ManifestEntry -> Either PlanViolation ()
-requirePlaced files entries = case missing of
-  [] -> Right ()
-  paths -> Left (PlanViolation.EntriesNotPlaced (V.fromList paths))
-  where
-    placed = Set.fromList (V.toList (V.map (.path) (ManifestEntry.files entries)))
-    missing =
-      files
-        & V.toList
-        & map (.path)
-        & filter (\p -> not (Set.member p placed))
