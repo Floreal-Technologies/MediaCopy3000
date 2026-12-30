@@ -50,10 +50,19 @@ data JobEntry = JobEntry
   }
   deriving stock (Eq, Generic, Show)
 
+data Slot = Free | Replanning JobId | Executing JobId
+  deriving stock (Eq, Show)
+
+slotJob :: Slot -> Maybe JobId
+slotJob = \case
+  Free -> Nothing
+  Replanning jid -> Just jid
+  Executing jid -> Just jid
+
 data Model = Model
   { jobs :: Map JobId JobEntry
   , queue :: List JobId
-  , running :: Maybe JobId
+  , slot :: Slot
   , selected :: Maybe JobId
   , nextId :: JobId
   , draft :: Maybe OffloadDraft
@@ -83,7 +92,7 @@ initialModel t desktop accent =
   Model
     { jobs = Map.empty
     , queue = []
-    , running = Nothing
+    , slot = Free
     , selected = Nothing
     , nextId = JobId.JobId 1
     , draft = Nothing
@@ -236,7 +245,7 @@ update msg model = case msg of
     in (model {nextId = succ jid, planPhase = Planning spec}, [ComputePlan spec])
   PlanComputed spec outcome -> planComputed spec outcome model
   EngineEvent jid ev
-    | model.running /= Just jid -> (model, [])
+    | model.slot /= Executing jid -> (model, [])
     | otherwise -> case Map.lookup jid model.jobs of
         Nothing -> (model, [])
         Just entry ->
@@ -246,7 +255,7 @@ update msg model = case msg of
                then
                  let ended =
                        model1
-                         { running = Nothing
+                         { slot = Free
                          , toast = toastMessage model.wording entry.state.spec.job ev
                          , closeConfirm = False
                          }
@@ -294,7 +303,7 @@ updateUi msg model = case msg of
   SelectJob mjid -> (model {selected = mjid}, [])
   SetFileFilter f -> (model {fileFilter = f}, [])
   RequestClose
-    | isJust model.running -> (model {closeConfirm = True}, [])
+    | model.slot /= Free -> (model {closeConfirm = True}, [])
     | otherwise -> (model, [DestroyWindow])
   ConfirmClose -> confirmClose model
   CancelClose -> (model {closeConfirm = False}, [])
@@ -358,8 +367,8 @@ clearFinished model =
 
 confirmClose :: Model -> (Model, List AppEffect)
 confirmClose model =
-  let stop = maybe [] (\jid -> [CancelRunning jid]) model.running
-  in (model {closeConfirm = False, running = Nothing, queue = []}, stop <> [DestroyWindow])
+  let stop = maybe [] (\jid -> [CancelRunning jid]) (slotJob model.slot)
+  in (model {closeConfirm = False, slot = Free, queue = []}, stop <> [DestroyWindow])
 
 setPhase :: JobId -> JobState.Phase -> Model -> Model
 setPhase jid phase model = model & #jobs % ix jid % #state % #phase .~ phase
@@ -369,8 +378,8 @@ storePlan jid fresh model = model & #jobs % ix jid % #plan ?~ fresh
 
 cancelJob :: JobId -> Model -> (Model, List AppEffect)
 cancelJob jid model
-  | model.running == Just jid =
-      let (model1, cmds) = startNext (setPhase jid JobState.Cancelled model {running = Nothing})
+  | slotJob model.slot == Just jid =
+      let (model1, cmds) = startNext (setPhase jid JobState.Cancelled model {slot = Free})
       in (model1, CancelRunning jid : cmds)
   | jid `elem` model.queue =
       (setPhase jid JobState.Cancelled model {queue = filter (\queued -> queued /= jid) model.queue}, [])
@@ -407,7 +416,7 @@ planComputed spec outcome model
   | awaitingPlan model spec = case outcome of
       Right plan -> (model {planPhase = Ready plan}, [])
       Left message -> (model {planPhase = PlanError message}, [])
-  | awaitingReplan model spec.id = case outcome of
+  | model.slot == Replanning spec.id = case outcome of
       Right plan -> replanReady spec.id plan model
       Left message ->
         startNext
@@ -415,16 +424,12 @@ planComputed spec outcome model
               spec.id
               (JobState.Failed message)
               ( model
-                  { running = Nothing
+                  { slot = Free
                   , toast = toastMessage model.wording spec.job (JobEvent.Failed message)
                   }
               )
           )
   | otherwise = (model, [])
-
-awaitingReplan :: Model -> JobId -> Bool
-awaitingReplan model jid =
-  model.running == Just jid && model ^? #jobs % ix jid % #state % #phase == Just JobState.Queued
 
 awaitingPlan :: Model -> JobSpec -> Bool
 awaitingPlan model spec = case model.planPhase of
@@ -456,7 +461,7 @@ planningSpec model = case model.planPhase of
 confirmPlan :: Plan -> Model -> (Model, List AppEffect)
 confirmPlan plan model =
   let jid = plan.spec.id
-      idle = isNothing model.running && null model.queue
+      idle = model.slot == Free && null model.queue
       model1 =
         model
           { jobs = Map.insert jid JobEntry {state = JobState.new plan.spec, plan = Just plan, history = Nothing} model.jobs
@@ -468,7 +473,7 @@ confirmPlan plan model =
         _ -> []
   in if idle
        then
-         (setPhase jid JobState.Running model1 {running = Just jid}, refresh <> [StartJob plan])
+         (setPhase jid JobState.Running model1 {slot = Executing jid}, refresh <> [StartJob plan])
        else (model1 {queue = model1.queue <> [jid]}, refresh)
 
 replanReady :: JobId -> Plan -> Model -> (Model, List AppEffect)
@@ -476,23 +481,23 @@ replanReady jid fresh model = case Map.lookup jid model.jobs >>= \entry -> entry
   Nothing -> (model, [])
   Just stored
     | Plan.equivalent stored fresh ->
-        (setPhase jid JobState.Running (storePlan jid fresh model), [StartJob fresh])
+        (setPhase jid JobState.Running (storePlan jid fresh model) {slot = Executing jid}, [StartJob fresh])
     | otherwise ->
         startNext
           ( setPhase
               jid
               JobState.NeedsReview
-              (storePlan jid fresh model) {running = Nothing, planPhase = offered fresh model.planPhase}
+              (storePlan jid fresh model) {slot = Free, planPhase = offered fresh model.planPhase}
           )
 
 startNext :: Model -> (Model, List AppEffect)
-startNext model = case model.running of
-  Just _ -> (model, [])
-  Nothing -> case model.queue of
+startNext model = case model.slot of
+  (Replanning _; Executing _) -> (model, [])
+  Free -> case model.queue of
     [] -> (model, [])
     j : rest -> case Map.lookup j model.jobs of
       Nothing -> startNext model {queue = rest}
-      Just entry -> (model {running = Just j, queue = rest}, [ComputePlan entry.state.spec])
+      Just entry -> (model {slot = Replanning j, queue = rest}, [ComputePlan entry.state.spec])
 
 toastMessage :: Wording -> Job -> JobEvent -> Maybe Text
 toastMessage wording job = \case

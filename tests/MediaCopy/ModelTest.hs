@@ -100,11 +100,10 @@ perform step world = case step of
           Planning spec -> run [PlanComputed spec (Right (planOf job spec)), Ui ConfirmPlan] asked
           _ -> (asked, [])
     in (confirmed, effects, world.pending)
-  Finish ok -> case model.running of
-    Just jid
-      | phaseOf jid model == Just JobState.Running ->
-          let (next, effects) = update (EngineEvent jid (if ok then JobEvent.Finished JobResult.AllOk else JobEvent.Failed "gone")) model
-          in (next, effects, world.pending <> computed effects)
+  Finish ok -> case model.slot of
+    Executing jid ->
+      let (next, effects) = update (EngineEvent jid (if ok then JobEvent.Finished JobResult.AllOk else JobEvent.Failed "gone")) model
+      in (next, effects, world.pending <> computed effects)
     _ -> (model, [], world.pending)
   Cancel i -> case Map.keys model.jobs of
     [] -> (model, [], world.pending)
@@ -151,25 +150,25 @@ schedulerInvariants = withTests 500 $ property $ do
           (next, effects, pending) = perform step world
           starts = [plan.spec.id | StartJob plan <- effects]
           running = withPhase (== JobState.Running) next
-          newlyRunning = case next.running of
-            Just jid | next.running /= before.running -> [jid]
+          newlyRunning = case slotJob next.slot of
+            Just jid | next.slot /= before.slot, slotJob before.slot /= Just jid -> [jid]
             _ -> []
       annotateShow step
       assert (length running <= 1)
-      assert (all (\jid -> next.running == Just jid) running)
-      forM_ next.running $ \jid -> do
+      assert (all (\jid -> next.slot == Executing jid) running)
+      forM_ (slotJob next.slot) $ \jid -> do
         assert (Map.member jid next.jobs)
         assert (jid `notElem` next.queue)
       assert (length starts <= 1)
       unless (null starts) $ do
         withPhase (== JobState.Running) before === []
-        next.running === listToMaybe starts
+        next.slot === maybe Free Executing (listToMaybe starts)
       assert (and (zipWith (<) next.queue (drop 1 next.queue)))
       forM_ newlyRunning $ \jid -> do
         assert (all (> jid) next.queue)
         assert (all (< jid) world.started)
       forM_ (Set.toList world.dead) $ \jid -> do
-        assert (next.running /= Just jid)
+        assert (slotJob next.slot /= Just jid)
         assert (jid `notElem` next.queue)
         assert (jid `notElem` starts)
         assert (maybe False isDead (phaseOf jid next))
@@ -186,11 +185,11 @@ aLateEventOfACancelledJobChangesNothing = do
   let (m1, _) = run (offloadFlow 1 <> offloadFlow 2) m0
       (m2, _) = run [Ui (SelectJob (Just (JobId.JobId 1))), Ui (RunCommand Command.CancelJob)] m1
   phaseOf (JobId.JobId 1) m2 @?= Just JobState.Cancelled
-  m2.running @?= Just (JobId.JobId 2)
+  assertEqual "the slot" (Replanning (JobId.JobId 2)) m2.slot
   forM_ [JobEvent.Finished JobResult.AllOk, JobEvent.Failed "late", JobEvent.Progress 10] $ \ev -> do
     let (m3, effects) = update (EngineEvent (JobId.JobId 1) ev) m2
     assertBool "no effect" (null effects)
-    m3.running @?= Just (JobId.JobId 2)
+    assertEqual "the slot" (Replanning (JobId.JobId 2)) m3.slot
     m3.queue @?= m2.queue
     phaseOf (JobId.JobId 1) m3 @?= Just JobState.Cancelled
     phaseOf (JobId.JobId 2) m3 @?= phaseOf (JobId.JobId 2) m2

@@ -50,7 +50,7 @@ import MediaCopy.Domain.PlanStep (PlanStep)
 import MediaCopy.Domain.PlanStep qualified as PlanStep
 import MediaCopy.Effects.Hasher qualified as Hasher
 import MediaCopy.Interface.Command qualified as Command
-import MediaCopy.Interface.Model (JobEntry (..), Message (..), Model (..), PlanPhase (..), UiMessage (..), toastMessage)
+import MediaCopy.Interface.Model (JobEntry (..), Message (..), Model (..), PlanPhase (..), Slot (..), UiMessage (..), toastMessage)
 import MediaCopy.Test.Harness (Act, Settled)
 import MediaCopy.Test.Harness qualified as Harness
 import MediaCopy.Test.InMemoryFS (MemFS)
@@ -93,7 +93,7 @@ offloadToTwoDestinations = do
   chainIn card done.disk @?= Right [1]
   phaseOf (JobId.JobId 1) done @?= Just (JobState.Finished JobResult.AllOk)
   fmap (\entry -> V.length entry.state.mhlPaths) (Map.lookup (JobId.JobId 1) done.model.jobs) @?= Just 3
-  done.model.running @?= Nothing
+  assertEqual "the slot" Free done.model.slot
   done.model.queue @?= []
   assertBool "a toast is set" (isJust done.model.toast)
   where
@@ -306,7 +306,7 @@ closingNeverAbortsAJob = do
   asked <- Harness.drive (Harness.rig cardFS) (started <> [Harness.During (JobId.JobId 1) (Harness.onStatus FileStatus.Copying) [Harness.user RequestClose]])
   Harness.expectClean asked
   asked.closed @?= False
-  assertBool "the window asked while job 1 ran" (any (\shown -> shown.closeConfirm && shown.running == Just (JobId.JobId 1)) asked.models)
+  assertBool "the window asked while job 1 ran" (any (\shown -> shown.closeConfirm && shown.slot == Executing (JobId.JobId 1)) asked.models)
   phaseOf (JobId.JobId 1) asked @?= Just (JobState.Finished JobResult.AllOk)
   -- The end of the job takes the question back.
   asked.model.closeConfirm @?= False
@@ -318,7 +318,7 @@ closingNeverAbortsAJob = do
   assertEqual "no job 1 event after the close" closedAt (lastEventOf (JobId.JobId 1) closed)
   assertBool "no JobEvent.Finished" (not (any (JobEvent.isTerminal . snd) closed.events))
   phaseOf (JobId.JobId 1) closed @?= Just JobState.Running
-  closed.model.running @?= Nothing
+  assertEqual "the slot" Free closed.model.slot
   Map.keys closed.disk.files & filter (not . under card) & (@?= [])
   where
     started = offload card [ssd1] <> [Harness.user ConfirmPlan]

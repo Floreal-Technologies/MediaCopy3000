@@ -38,7 +38,7 @@ import MediaCopy.Domain.JobEvent (JobEvent)
 import MediaCopy.Domain.JobEvent qualified as JobEvent
 import MediaCopy.Domain.JobId (JobId)
 import MediaCopy.Domain.JobState qualified as JobState
-import MediaCopy.Interface.Model (JobEntry (..), Message (..), Model (..), Notification (..), UiMessage, initialModel)
+import MediaCopy.Interface.Model (JobEntry (..), Message (..), Model (..), Notification (..), Slot (..), UiMessage, initialModel)
 import MediaCopy.Interface.Theme (Accent (Blue), PaletteMode (LightPalette))
 import MediaCopy.Runtime (Runtime, Shell (..), currentModel, dispatch, inFlight, newRuntime, stopWorkers)
 import MediaCopy.Test.FakeWorld qualified as FakeWorld
@@ -327,7 +327,7 @@ breaches message old new =
     unsettled = case message of
       Just (EngineEvent jobId event)
         | JobEvent.isTerminal event
-        , old.running == Just jobId ->
+        , old.slot == Executing jobId ->
             case Map.lookup jobId new.jobs of
               Just entry
                 | isNothing entry.state.doing && JobState.isTerminal entry.state.phase -> []
@@ -349,8 +349,8 @@ breaches message old new =
     runners =
       case Map.keys (Map.filter (\entry -> entry.state.phase == JobState.Running) new.jobs) of
         [] -> []
-        [jobId] | new.running == Just jobId -> []
-        jobIds -> ["running jobs " <> T.show jobIds <> " but model.running is " <> T.show new.running]
+        [jobId] | new.slot == Executing jobId -> []
+        jobIds -> ["running jobs " <> T.show jobIds <> " but model.slot is " <> T.show new.slot]
     named jobId = "job " <> T.show jobId
 
 -- | No invariant was broken, and no part copy is left on the disk.
