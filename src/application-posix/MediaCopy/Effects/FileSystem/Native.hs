@@ -50,10 +50,9 @@ syncDirectory dir = do
 readCold :: Int -> OsPath -> (ByteString -> IO ()) -> IO ()
 readCold chunkSize path onChunk = do
   h <- bracketOnError open PosixIO.closeFd (\fd -> void (try @IOException (bypassCache fd)) >> PosixIO.fdToHandle fd)
-  feedAll h `finally` hClose h
+  DirEntry.feedHandle chunkSize onChunk h `finally` hClose h
   where
     open = PosixPathIO.openFd (getOsString path) PosixIO.ReadOnly PosixIO.defaultFileFlags
-    feedAll h = DirEntry.feedHandle chunkSize onChunk h
 
 #if defined(darwin_HOST_OS)
 foreign import ccall unsafe "fcntl" c_fcntl :: CInt -> CInt -> CInt -> IO CInt

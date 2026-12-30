@@ -46,7 +46,6 @@ import MediaCopy.Domain.PlannedWrite (PlannedWrite)
 import MediaCopy.Domain.PlannedWrite qualified as PlannedWrite
 import MediaCopy.Domain.Tree (Tree)
 import MediaCopy.Domain.Tree qualified as Tree
-import MediaCopy.Effects.DirEntry (DirEntry)
 import MediaCopy.Effects.DirEntry qualified as DirEntry
 import MediaCopy.Effects.FileSystem.Native qualified as Native
 
@@ -121,7 +120,7 @@ runIO :: (IOE :> es) => Int -> Eff (FileSystem : es) a -> Eff es a
 runIO chunkSize =
   interpret $ \env -> \case
     Walk root -> liftIO (walkIO root)
-    FreeSpace p -> trySync (liftIO (freeSpaceIO p)) <&> either (const Nothing) Just
+    FreeSpace p -> trySync (liftIO (decodeFS p >>= getAvailSpace)) <&> either (const Nothing) (Just . fromIntegral)
     StreamFile mode path onChunk ->
       localSeqUnliftIO env (\unlift -> streamFileIO mode chunkSize path (unlift . onChunk))
     WriteTemps source writes onFlush onChunk ->
@@ -152,38 +151,26 @@ walkIO root = do
       writable <- Dir.getPermissions root <&> Dir.writable
       pure (Just Tree.Tree {files = V.fromList (sortOn fst files), dirs = V.fromList (sort dirs), writable})
   where
-    descend dir = Dir.listDirectory dir >>= \names -> fmap mconcat (forM names (step dir))
+    descend :: OsPath -> IO (List (RelPath, FileSize), List RelPath)
+    descend dir = Dir.listDirectory dir >>= \names -> fmap mconcat (forM (filter (not . Tree.isIgnoredName) names) (step dir))
 
-    step dir name =
-      classifyChild dir name >>= \case
-        Nothing -> pure ([], [])
-        Just (full, entry)
-          | entry.isDirectory -> do
-              (belowFiles, belowDirs) <- descend full
-              rel <- relPathIO root full
-              pure (belowFiles, rel : belowDirs)
-          | otherwise -> do
-              unless entry.isRegularFile (ioError (userError ("not a regular file: " <> T.unpack (OsPath.toText full))))
-              rel <- relPathIO root full
-              pure ([(rel, entry.size :: FileSize)], [])
-
-classifyChild :: OsPath -> OsPath -> IO (Maybe (OsPath, DirEntry))
-classifyChild dir name
-  | Tree.isIgnoredName name = pure Nothing
-  | otherwise = do
+    step :: OsPath -> OsPath -> IO (List (RelPath, FileSize), List RelPath)
+    step dir name = do
       let full = dir </> name
       entry <- Native.statEntry full
       when entry.isSymbolicLink (ioError (userError ("symbolic link or reparse point not supported: " <> T.unpack (OsPath.toText full))))
-      pure (Just (full, entry))
+      if entry.isDirectory
+        then do
+          (belowFiles, belowDirs) <- descend full
+          rel <- relPathIO root full
+          pure (belowFiles, rel : belowDirs)
+        else do
+          unless entry.isRegularFile (ioError (userError ("not a regular file: " <> T.unpack (OsPath.toText full))))
+          rel <- relPathIO root full
+          pure ([(rel, entry.size)], [])
 
 relPathIO :: OsPath -> OsPath -> IO RelPath
 relPathIO root full = either (\message -> message & T.unpack & userError & ioError) pure (Tree.relPathOf root full)
-
-freeSpaceIO :: OsPath -> IO Int64
-freeSpaceIO p = do
-  raw <- decodeFS p
-  avail <- getAvailSpace raw
-  pure (fromIntegral avail)
 
 defaultChunkSize :: Int
 defaultChunkSize = 4 * 1024 * 1024
@@ -191,11 +178,9 @@ defaultChunkSize = 4 * 1024 * 1024
 streamFileIO :: ReadCache -> Int -> OsPath -> (ByteString -> IO ()) -> IO UTCTime
 streamFileIO mode chunkSize path onChunk = do
   case mode of
-    FromCache -> bracket (FileIO.openBinaryFile path ReadMode) hClose feedAll
+    FromCache -> bracket (FileIO.openBinaryFile path ReadMode) hClose (DirEntry.feedHandle chunkSize onChunk)
     FromDevice -> Native.readCold chunkSize path onChunk
   Dir.getModificationTime path
-  where
-    feedAll h = DirEntry.feedHandle chunkSize onChunk h
 
 writeTempsIO :: Int -> OsPath -> List PlannedWrite -> IO () -> (ByteString -> IO ()) -> IO UTCTime
 writeTempsIO chunkSize source writes onFlush onChunk =
