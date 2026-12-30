@@ -25,7 +25,7 @@ gtkShell widgets post =
     , post
     , openDialog = openDialog widgets.window post
     , destroyWindow = Gtk.windowDestroy widgets.window
-    , showChrome = widgets.present
+    , showChrome = widgets.showChrome
     , notify = notify widgets.window
     }
 

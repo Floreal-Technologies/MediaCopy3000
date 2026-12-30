@@ -35,7 +35,7 @@ import MediaCopy.Interface.Translation
 data Widgets = Widgets
   { window :: Adw.ApplicationWindow
   , render :: Model -> IO ()
-  , present :: Chrome -> IO ()
+  , showChrome :: Chrome -> IO ()
   }
 
 buildWidgets
@@ -83,11 +83,11 @@ buildWidgets app applyTheme wording dispatch postUi = do
         closeConfirm current.closeConfirm
         paintPalette (paletteView current.wording (commandEnabled current) current.palette)
         renderCell toastCell current.toast
-      present = \case
+      showChrome = \case
         ShowPreferences -> preferences.present
         ShowAbout -> presentAbout window
         ShowShortcuts -> actions.showShortcuts
-  pure Widgets {window, render, present}
+  pure Widgets {window, render, showChrome}
 
 newAppWindow :: Adw.Application -> IO Adw.ApplicationWindow
 newAppWindow app =
