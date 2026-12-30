@@ -1,4 +1,4 @@
-module MediaCopy.Report
+module MediaCopy.Interface.Report
   ( renderReport
   , renderPlanText
   ) where

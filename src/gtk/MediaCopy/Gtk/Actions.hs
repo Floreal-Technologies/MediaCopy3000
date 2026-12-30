@@ -17,8 +17,8 @@ import GI.Gtk qualified as Gtk
 import MediaCopy.Gtk.Widgets.KeyCaps (keyNames, newKeyCaps)
 import MediaCopy.Interface.Command (Section (..), commandId, commandLabel, commands, mainMenuLabel, sectionLabel)
 import MediaCopy.Interface.Command qualified as Command
+import MediaCopy.Interface.Model (CommandSpec (..), Model (..), Scope (..), UiMessage (..), commandEnabled, commandSpec)
 import MediaCopy.Interface.Translation (Wording)
-import MediaCopy.Model (CommandSpec (..), Model (..), Scope (..), UiMessage (..), commandEnabled, commandSpec)
 import Paths_mediacopy3000 (version)
 
 data Actions = Actions

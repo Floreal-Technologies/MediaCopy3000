@@ -90,7 +90,7 @@ The repository holds two packages:
 
 #### The runtime loop
 
-The interface is Model-View-Update, Elm architecture-style. `update` is in `MediaCopy.Model`:
+The interface is Model-View-Update, Elm architecture-style. `update` is in `MediaCopy.Interface.Model`:
 
 ```
 Message ──▶ (update :: Message -> Model -> (Model, List AppEffect))
@@ -221,8 +221,8 @@ To add a command:
 
 1. Add the constructor and its id in `MediaCopy.Interface.Command`.
 2. Add the label `command-<id>` to `locales/en.ftl` and to `locales/fr.ftl`.
-3. Add one row in `commandSpec`, in `MediaCopy.Model`.
-4. Add one branch in `runCommand`, in `MediaCopy.Model`.
+3. Add one row in `commandSpec`, in `MediaCopy.Interface.Model`.
+4. Add one branch in `runCommand`, in `MediaCopy.Interface.Model`.
 
 #### The two phases of a job
 

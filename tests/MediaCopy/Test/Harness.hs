@@ -38,8 +38,8 @@ import MediaCopy.Domain.JobEvent (JobEvent)
 import MediaCopy.Domain.JobEvent qualified as JobEvent
 import MediaCopy.Domain.JobId (JobId)
 import MediaCopy.Domain.JobState qualified as JobState
+import MediaCopy.Interface.Model (JobEntry (..), Message (..), Model (..), Notification (..), UiMessage, initialModel)
 import MediaCopy.Interface.Theme (Accent (Blue), PaletteMode (LightPalette))
-import MediaCopy.Model (JobEntry (..), Message (..), Model (..), Notification (..), UiMessage, initialModel)
 import MediaCopy.Runtime (Runtime, Shell (..), currentModel, dispatch, inFlight, newRuntime, stopWorkers)
 import MediaCopy.Test.FakeWorld qualified as FakeWorld
 import MediaCopy.Test.InMemoryFS (MemFS)

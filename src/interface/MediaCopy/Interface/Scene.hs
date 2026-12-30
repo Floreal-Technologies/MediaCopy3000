@@ -3,7 +3,7 @@ module MediaCopy.Interface.Scene
   ) where
 
 import MediaCopy.Interface.Command qualified as Command
-import MediaCopy.Model (Model)
+import MediaCopy.Interface.Model (Model)
 
 data Frame = Frame
   { model :: Model

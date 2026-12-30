@@ -14,9 +14,9 @@ import GI.Gtk qualified as Gtk
 
 import MediaCopy.Domain.Offload qualified as Offload
 import MediaCopy.Gtk.Widgets.Common
+import MediaCopy.Interface.Model
 import MediaCopy.Interface.View.PlanSheet (BodyView (..), PhaseView (..), SealView (..), SheetPage (..), phaseView, sealChoice)
 import MediaCopy.Interface.View.Row (RowView)
-import MediaCopy.Model
 
 data PlanSheet = PlanSheet
   { phaseCell :: Cell (Maybe PhaseView)

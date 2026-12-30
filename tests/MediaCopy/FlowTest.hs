@@ -50,7 +50,7 @@ import MediaCopy.Domain.PlanStep (PlanStep)
 import MediaCopy.Domain.PlanStep qualified as PlanStep
 import MediaCopy.Effects.Hasher qualified as Hasher
 import MediaCopy.Interface.Command qualified as Command
-import MediaCopy.Model (JobEntry (..), Message (..), Model (..), PlanPhase (..), UiMessage (..), toastMessage)
+import MediaCopy.Interface.Model (JobEntry (..), Message (..), Model (..), PlanPhase (..), UiMessage (..), toastMessage)
 import MediaCopy.Test.Harness (Act, Settled)
 import MediaCopy.Test.Harness qualified as Harness
 import MediaCopy.Test.InMemoryFS (MemFS)

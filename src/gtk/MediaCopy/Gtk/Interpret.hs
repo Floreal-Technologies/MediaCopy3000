@@ -13,7 +13,7 @@ import System.OsPath (encodeFS)
 
 import MediaCopy.Domain.JobId (getJobIdNumber)
 import MediaCopy.Gtk.View (Widgets (..))
-import MediaCopy.Model
+import MediaCopy.Interface.Model
 import MediaCopy.Runtime (Shell (..), toasting)
 
 -- | The window side of the runtime. The second argument hands a message to the loop from any

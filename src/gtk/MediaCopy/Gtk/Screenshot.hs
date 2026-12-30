@@ -16,8 +16,8 @@ import GI.Gtk qualified as Gtk
 
 import MediaCopy.Gtk.Environment (Environment, runIn)
 import MediaCopy.Interface.Command qualified as Command
+import MediaCopy.Interface.Model (Model)
 import MediaCopy.Interface.Scene (Frame (..))
-import MediaCopy.Model (Model)
 
 data Startup = Startup
   { scene :: Frame

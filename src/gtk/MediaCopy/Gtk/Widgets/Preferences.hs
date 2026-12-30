@@ -11,9 +11,9 @@ import GI.Gtk qualified as Gtk
 
 import MediaCopy.Gtk.Widgets.Common (nameAccessible)
 import MediaCopy.Gtk.Widgets.Lists (choiceRow, relabelingChoiceRow)
+import MediaCopy.Interface.Model (Model (..), UiMessage (..))
 import MediaCopy.Interface.Theme
 import MediaCopy.Interface.Translation
-import MediaCopy.Model (Model (..), UiMessage (..))
 
 data Preferences = Preferences
   { render :: Model -> IO ()

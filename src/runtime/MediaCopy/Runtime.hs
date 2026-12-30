@@ -35,11 +35,11 @@ import MediaCopy.Effects.FileSystem qualified as FileSystem
 import MediaCopy.Engine qualified as Engine
 import MediaCopy.Engine.Planner qualified as Planner
 import MediaCopy.EventLog qualified as EventLog
+import MediaCopy.Interface.Model
+import MediaCopy.Interface.Report (renderPlanText)
 import MediaCopy.Interface.Translation
 import MediaCopy.Interface.Wording (noHistoryText)
 import MediaCopy.Mhl.Store qualified as Store
-import MediaCopy.Model
-import MediaCopy.Report (renderPlanText)
 
 -- | What the window gives the runtime. All calls happen on the loop thread, except 'post'.
 data Shell = Shell

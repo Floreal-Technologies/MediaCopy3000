@@ -22,8 +22,8 @@ import MediaCopy.Gtk.Reload (loadCss, loadFonts, loadWording)
 import MediaCopy.Gtk.Screenshot (Startup (..), seeded)
 import MediaCopy.Gtk.Theme
 import MediaCopy.Gtk.View (Widgets (..), buildWidgets)
+import MediaCopy.Interface.Model
 import MediaCopy.Interface.Translation
-import MediaCopy.Model
 import MediaCopy.Resources (bundle)
 import MediaCopy.Runtime (Runtime, currentModel, dispatch, newRuntime, replaceModel, stopWorkers)
 

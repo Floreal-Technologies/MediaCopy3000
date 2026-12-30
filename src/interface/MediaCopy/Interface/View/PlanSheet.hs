@@ -31,10 +31,10 @@ import MediaCopy.Domain.Prose qualified as Prose
 import MediaCopy.Domain.Severity qualified as Severity
 import MediaCopy.Domain.Target (Target)
 import MediaCopy.Domain.Target qualified as Target
+import MediaCopy.Interface.Model (PlanPhase (..))
 import MediaCopy.Interface.Translation (Wording)
 import MediaCopy.Interface.View.Row
 import MediaCopy.Interface.Wording
-import MediaCopy.Model (PlanPhase (..))
 
 -- $setup
 -- >>> import MediaCopy.Interface.Translation (SupportedLanguage (..))

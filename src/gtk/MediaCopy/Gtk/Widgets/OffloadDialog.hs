@@ -14,8 +14,8 @@ import GI.Gtk qualified as Gtk
 import System.OsPath (takeFileName)
 
 import MediaCopy.Gtk.Widgets.Common
+import MediaCopy.Interface.Model (Model (..), OffloadDraft (..), UiMessage (..), draftReady)
 import MediaCopy.Interface.View.Row (rowView)
-import MediaCopy.Model (Model (..), OffloadDraft (..), UiMessage (..), draftReady)
 
 data OffloadDialog = OffloadDialog
   { draftCell :: Cell (Maybe OffloadDraft)

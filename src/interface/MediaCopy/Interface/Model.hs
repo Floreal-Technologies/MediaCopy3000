@@ -1,4 +1,4 @@
-module MediaCopy.Model where
+module MediaCopy.Interface.Model where
 
 import Ascmhl.History (History)
 import Data.Map.Strict qualified as Map
@@ -22,11 +22,11 @@ import MediaCopy.Domain.Offload qualified as Offload
 import MediaCopy.Domain.Plan (Plan)
 import MediaCopy.Domain.Plan qualified as Plan
 import MediaCopy.Interface.Command qualified as Command
+import MediaCopy.Interface.Report (renderPlanText, renderReport)
 import MediaCopy.Interface.Theme
 import MediaCopy.Interface.Translation
 import MediaCopy.Interface.Translation.Embedded (embeddedWording)
 import MediaCopy.Interface.Wording
-import MediaCopy.Report (renderPlanText, renderReport)
 
 data FileFilter = AllFiles | FailedOnly
   deriving stock (Eq, Show)

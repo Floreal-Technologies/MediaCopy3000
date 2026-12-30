@@ -23,10 +23,10 @@ import MediaCopy.Gtk.Widgets.FileRow (FileRow (..), newFileRow)
 import MediaCopy.Gtk.Widgets.History (HistoryView (..), newHistoryView, renderHistory)
 import MediaCopy.Gtk.Widgets.Lists (KeyedList (..), newKeyedList, renderKeyed)
 import MediaCopy.Interface.Command qualified as Command
+import MediaCopy.Interface.Model (FileFilter (..), JobEntry (..), Model (..), UiMessage (..))
 import MediaCopy.Interface.Translation
 import MediaCopy.Interface.View.FileRow (fileRowView)
 import MediaCopy.Interface.View.JobDetail (DetailView (..), detailView, historyFor)
-import MediaCopy.Model (FileFilter (..), JobEntry (..), Model (..), UiMessage (..))
 
 data JobDetail = JobDetail
   { root :: Gtk.Box

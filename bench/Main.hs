@@ -37,8 +37,8 @@ import MediaCopy.Effects.FileSystem qualified as FileSystem
 import MediaCopy.Gtk.Environment (Environment, runIn, withEnvironment)
 import MediaCopy.Gtk.Runtime (buildView)
 import MediaCopy.Gtk.View (Widgets (..))
+import MediaCopy.Interface.Model
 import MediaCopy.Interface.Theme (Accent (..), PaletteMode (..))
-import MediaCopy.Model
 
 benchJob :: JobId
 benchJob = JobId.JobId 1

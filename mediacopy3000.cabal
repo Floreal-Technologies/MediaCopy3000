@@ -168,7 +168,9 @@ library interface
   -- cabal-gild: discover src/interface
   exposed-modules:
     MediaCopy.Interface.Command
+    MediaCopy.Interface.Model
     MediaCopy.Interface.Palette
+    MediaCopy.Interface.Report
     MediaCopy.Interface.Scene
     MediaCopy.Interface.Theme
     MediaCopy.Interface.Translation
@@ -184,8 +186,6 @@ library interface
     MediaCopy.Interface.View.PlanSheet
     MediaCopy.Interface.View.Row
     MediaCopy.Interface.Wording
-    MediaCopy.Model
-    MediaCopy.Report
 
   build-depends:
     aeson,

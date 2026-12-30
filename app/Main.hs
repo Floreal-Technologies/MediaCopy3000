@@ -26,7 +26,7 @@ import MediaCopy.Effects.Console qualified as Console
 import MediaCopy.Engine.Planner qualified as Planner
 import MediaCopy.Gtk.Runtime qualified as Runtime
 import MediaCopy.Gtk.Screenshot (Startup (..))
-import MediaCopy.Report (renderPlanText)
+import MediaCopy.Interface.Report (renderPlanText)
 
 type Outcome = Either String ExitCode
 

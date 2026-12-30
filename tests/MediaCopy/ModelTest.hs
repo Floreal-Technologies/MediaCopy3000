@@ -25,8 +25,8 @@ import MediaCopy.Domain.Plan (Plan)
 import MediaCopy.Domain.Plan qualified as Plan
 import MediaCopy.Domain.Target qualified as Target
 import MediaCopy.Interface.Command qualified as Command
+import MediaCopy.Interface.Model
 import MediaCopy.Interface.Theme (Accent (..), PaletteMode (..))
-import MediaCopy.Model
 
 tests :: TestTree
 tests =

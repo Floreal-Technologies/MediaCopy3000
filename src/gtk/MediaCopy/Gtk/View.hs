@@ -27,10 +27,10 @@ import MediaCopy.Gtk.Widgets.PlanSheet (newPlanSheet, renderPlanSheet)
 import MediaCopy.Gtk.Widgets.Preferences (Preferences (..), newPreferences)
 import MediaCopy.Interface.Command (mainMenuLabel)
 import MediaCopy.Interface.Command qualified as Command
+import MediaCopy.Interface.Model (Chrome (..), CommandSpec (..), JobEntry (..), Model (..), UiMessage (..), commandEnabled, commandSpec, selectedEntry)
 import MediaCopy.Interface.Palette (paletteView)
 import MediaCopy.Interface.Theme (Accent, Appearance, PaletteMode)
 import MediaCopy.Interface.Translation
-import MediaCopy.Model (Chrome (..), CommandSpec (..), JobEntry (..), Model (..), UiMessage (..), commandEnabled, commandSpec, selectedEntry)
 
 data Widgets = Widgets
   { window :: Adw.ApplicationWindow

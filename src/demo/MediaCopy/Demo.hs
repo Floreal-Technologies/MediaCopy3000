@@ -24,9 +24,9 @@ import MediaCopy.Domain.JobSpec (JobSpec)
 import MediaCopy.Domain.Offload qualified as Offload
 import MediaCopy.Domain.Plan (Plan)
 import MediaCopy.Interface.Command qualified as Command
+import MediaCopy.Interface.Model (FileFilter (..), Message (..), Model (..), UiMessage (..), initialModel, update)
 import MediaCopy.Interface.Scene (Frame (..))
 import MediaCopy.Interface.Theme (Accent (..), Base (..), PaletteMode (..))
-import MediaCopy.Model (FileFilter (..), Message (..), Model (..), UiMessage (..), initialModel, update)
 
 data Scene = Scene
   { name :: Text
