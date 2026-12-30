@@ -199,21 +199,21 @@ data CommandSpec = CommandSpec
 
 commandSpec :: Command.Command -> CommandSpec
 commandSpec = \case
-  Command.NewOffload -> CommandSpec Win ["<Control>n"] (Just Command.JobsSection) Nothing (const True)
-  Command.VerifyFolder -> CommandSpec Win ["<Control>o"] (Just Command.JobsSection) Nothing (const True)
-  Command.SealMedia -> CommandSpec Win ["<Control>l"] (Just Command.JobsSection) Nothing (const True)
-  Command.SaveReport -> CommandSpec Win ["<Control>s"] (Just Command.JobsSection) Nothing canReportSelected
-  Command.CancelJob -> CommandSpec Win [] Nothing Nothing canCancelSelected
-  Command.ReviewJob -> CommandSpec Win [] Nothing Nothing (isJust . reviewableSpec)
-  Command.ClearFinished -> CommandSpec Win [] Nothing (Just Command.JobsSection) hasFinishedJobs
-  Command.NextJob -> CommandSpec Win ["<Control>Page_Down"] (Just Command.NavigationSection) Nothing (const True)
-  Command.PreviousJob -> CommandSpec Win ["<Control>Page_Up"] (Just Command.NavigationSection) Nothing (const True)
-  Command.CommandPalette -> CommandSpec Win ["<Control>k"] (Just Command.GeneralSection) (Just Command.GeneralSection) (const True)
-  Command.Preferences -> CommandSpec App ["<Control>comma"] (Just Command.GeneralSection) (Just Command.GeneralSection) (const True)
-  Command.KeyboardShortcuts -> CommandSpec Win ["<Control>question"] (Just Command.GeneralSection) (Just Command.GeneralSection) (const True)
-  Command.About -> CommandSpec App [] Nothing (Just Command.GeneralSection) (const True)
-  Command.CloseWindow -> CommandSpec Win ["<Control>w"] (Just Command.GeneralSection) Nothing (const True)
-  Command.Quit -> CommandSpec App ["<Control>q"] (Just Command.GeneralSection) Nothing (const True)
+  Command.NewOffload -> CommandSpec {scope = Win, accels = ["<Control>n"], section = Just Command.JobsSection, menu = Nothing, enabled = const True}
+  Command.VerifyFolder -> CommandSpec {scope = Win, accels = ["<Control>o"], section = Just Command.JobsSection, menu = Nothing, enabled = const True}
+  Command.SealMedia -> CommandSpec {scope = Win, accels = ["<Control>l"], section = Just Command.JobsSection, menu = Nothing, enabled = const True}
+  Command.SaveReport -> CommandSpec {scope = Win, accels = ["<Control>s"], section = Just Command.JobsSection, menu = Nothing, enabled = canReportSelected}
+  Command.CancelJob -> CommandSpec {scope = Win, accels = [], section = Nothing, menu = Nothing, enabled = canCancelSelected}
+  Command.ReviewJob -> CommandSpec {scope = Win, accels = [], section = Nothing, menu = Nothing, enabled = isJust . reviewableSpec}
+  Command.ClearFinished -> CommandSpec {scope = Win, accels = [], section = Nothing, menu = Just Command.JobsSection, enabled = hasFinishedJobs}
+  Command.NextJob -> CommandSpec {scope = Win, accels = ["<Control>Page_Down"], section = Just Command.NavigationSection, menu = Nothing, enabled = const True}
+  Command.PreviousJob -> CommandSpec {scope = Win, accels = ["<Control>Page_Up"], section = Just Command.NavigationSection, menu = Nothing, enabled = const True}
+  Command.CommandPalette -> CommandSpec {scope = Win, accels = ["<Control>k"], section = Just Command.GeneralSection, menu = Just Command.GeneralSection, enabled = const True}
+  Command.Preferences -> CommandSpec {scope = App, accels = ["<Control>comma"], section = Just Command.GeneralSection, menu = Just Command.GeneralSection, enabled = const True}
+  Command.KeyboardShortcuts -> CommandSpec {scope = Win, accels = ["<Control>question"], section = Just Command.GeneralSection, menu = Just Command.GeneralSection, enabled = const True}
+  Command.About -> CommandSpec {scope = App, accels = [], section = Nothing, menu = Just Command.GeneralSection, enabled = const True}
+  Command.CloseWindow -> CommandSpec {scope = Win, accels = ["<Control>w"], section = Just Command.GeneralSection, menu = Nothing, enabled = const True}
+  Command.Quit -> CommandSpec {scope = App, accels = ["<Control>q"], section = Just Command.GeneralSection, menu = Nothing, enabled = const True}
 
 commandEnabled :: Model -> Command.Command -> Bool
 commandEnabled model command = (commandSpec command).enabled model
